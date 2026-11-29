@@ -1,0 +1,796 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <cmath>
+#include <random>
+#include <algorithm>
+
+namespace WinepressDSP
+{
+    enum ModDest : int
+    {
+        DestOff = 0,
+        DestOsc1Pitch,
+        DestOsc2Pitch,
+        DestAllPitch,
+        DestOsc1Shape,
+        DestOsc2Shape,
+        DestOsc1Bias,
+        DestOsc2Bias,
+        DestFilterCutoff,
+        DestFilterRes,
+        DestAmpLevel,
+        DestSpread,
+        kNumModDests
+    };
+
+    struct LfoParams
+    {
+        bool  sync     = false;
+        float rateHz   = 1.2f;
+        int   syncIdx  = 3;     // 0=1/1, 1=1/2, 2=1/4D, 3=1/4, 4=1/8D, 5=1/8, 6=1/8T, 7=1/16
+        float shape    = 0.33f; // 0=Tri, 0.33=Sine, 0.66=Saw, 1.0=Square/S&H
+        float noisePct = 20.0f; // 0..100%
+    };
+
+    struct ModNodeParams
+    {
+        int   dest   = DestOff;
+        float depth  = 0.0f;  // -1.0 .. +1.0
+        float slewMs = 15.0f; // 0 .. 500 ms
+    };
+
+    struct GlobalParams
+    {
+        int   voiceLimit      = 8;
+        float variacVolts     = 120.0f;
+        float osc1Shape       = 0.5f;
+        float osc1Bias        = 0.15f;
+        float osc1Level       = 0.8f;
+        float osc2Shape       = 0.5f;
+        float osc2Semi        = 0.0f;
+        float osc2Detune      = 6.0f;
+        float osc2Bias        = 0.15f;
+        float osc2Level       = 0.8f;
+        float subLevel        = 0.25f;
+        float filterCutoff    = 1800.0f;
+        float filterRes       = 0.25f;
+        float filterEnvAmt    = 0.45f;
+        float filterKeyTrack  = 0.5f;
+        bool  filter24dB      = true;
+        float ampA = 0.015f, ampD = 0.35f, ampS = 0.75f, ampR = 0.45f;
+        float fltA = 0.025f, fltD = 0.45f, fltS = 0.25f, fltR = 0.50f;
+        float glideTime       = 0.01f;
+        float spreadPct       = 65.0f;
+        float tolerancePct    = 35.0f;
+        float rectifierSagPct = 40.0f;
+        float masterGainDb    = -4.0f;
+        double hostBpm        = 120.0;
+
+        std::array<LfoParams, 2>     lfos {};
+        std::array<ModNodeParams, 4> modNodes {};
+    };
+
+    struct ModBusValues
+    {
+        std::array<float, kNumModDests> vals {};
+        void clear() { vals.fill (0.0f); }
+    };
+
+    // Variac-Coupled Noisy Analog LFO
+    class DirtyLFO
+    {
+    public:
+        void init (unsigned int seed)
+        {
+            rng.seed (seed);
+            shValue = dist (rng);
+        }
+
+        void prepare (double sr)
+        {
+            sampleRate = std::max (1.0, sr);
+            phase = 0.0f;
+            pinkState = 0.0f;
+        }
+
+        float process (const LfoParams& lp, double hostBpm, float starvation, float mainsRipple)
+        {
+            float freq = lp.rateHz;
+            if (lp.sync)
+            {
+                // Beat multipliers: 1/1(4), 1/2(2), 1/4D(1.5), 1/4(1), 1/8D(0.75), 1/8(0.5), 1/8T(1/3), 1/16(0.25)
+                constexpr float beats[8] = { 4.0f, 2.0f, 1.5f, 1.0f, 0.75f, 0.5f, 0.3333333f, 0.25f };
+                const int idx = juce::jlimit (0, 7, lp.syncIdx);
+                const float bps = static_cast<float> (std::max (20.0, hostBpm)) / 60.0f;
+                freq = bps / beats[idx];
+            }
+
+            const float dt = juce::jlimit (0.000001f, 0.25f, freq / static_cast<float> (sampleRate));
+            phase += dt;
+            if (phase >= 1.0f)
+            {
+                phase -= 1.0f;
+                shValue = dist (rng);
+            }
+
+            // Continuous morph: 0.0 = Triangle, 0.333 = Sine, 0.666 = Ramp Saw, 1.0 = Square/S&H blend
+            float cleanWave = 0.0f;
+            if (lp.shape <= 0.3333f)
+            {
+                const float b = lp.shape * 3.0f;
+                const float tri = 1.0f - 4.0f * std::abs (std::round (phase - 0.25f) - (phase - 0.25f));
+                const float sinW = std::sin (phase * juce::MathConstants<float>::twoPi);
+                cleanWave = tri * (1.0f - b) + sinW * b;
+            }
+            else if (lp.shape <= 0.6666f)
+            {
+                const float b = (lp.shape - 0.3333f) * 3.0f;
+                const float sinW = std::sin (phase * juce::MathConstants<float>::twoPi);
+                const float saw  = 2.0f * phase - 1.0f;
+                cleanWave = sinW * (1.0f - b) + saw * b;
+            }
+            else
+            {
+                const float b = (lp.shape - 0.6666f) * 3.0f;
+                const float saw = 2.0f * phase - 1.0f;
+                const float sqSh = 0.6f * (phase < 0.5f ? 1.0f : -1.0f) + 0.4f * shValue;
+                cleanWave = saw * (1.0f - b) + sqSh * b;
+            }
+
+            // Band-limited pink/thermal noise + power supply ripple scaling with Variac starvation
+            const float white = dist (rng);
+            pinkState = 0.965f * pinkState + 0.035f * white;
+
+            const float baseNoise = lp.noisePct * 0.01f;
+            const float totalNoiseAmt = juce::jlimit (0.0f, 1.25f, baseNoise * (0.45f + starvation * 1.45f) + starvation * 0.28f);
+            const float dirtyComponent = (pinkState * 3.2f + white * 0.25f) * totalNoiseAmt + mainsRipple * (8.0f + starvation * 22.0f);
+
+            return juce::jlimit (-1.35f, 1.35f, cleanWave + dirtyComponent);
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float phase = 0.0f;
+        float pinkState = 0.0f;
+        float shValue = 0.0f;
+        std::mt19937 rng { 44100u };
+        std::uniform_real_distribution<float> dist { -1.0f, 1.0f };
+    };
+
+    // RC / Capacitor Envelope with voltage-starved slew inertia
+    class AnalogADSR
+    {
+    public:
+        enum class Stage { Idle, Attack, Decay, Sustain, Release };
+
+        void setSampleRate (double sr) { sampleRate = std::max (1.0, sr); }
+
+        void noteOn()  { stage = Stage::Attack; }
+        void noteOff() { if (stage != Stage::Idle) stage = Stage::Release; }
+        void reset()   { stage = Stage::Idle; value = 0.0f; slewState = 0.0f; }
+
+        bool isActive() const noexcept { return stage != Stage::Idle; }
+        float getValue() const noexcept { return slewState; }
+
+        float process (float aSec, float dSec, float sLevel, float rSec,
+                       float capScale, float railFactor, float starvation)
+        {
+            const float starvedInertia = 1.0f + starvation * 0.45f;
+            const float effectiveScale = (capScale * starvedInertia) / juce::jlimit (0.50f, 1.0f, railFactor);
+
+            auto calcCoeff = [&] (float timeSec) -> float
+            {
+                const float t = std::max (0.0015f, timeSec * effectiveScale);
+                return 1.0f - std::exp (-1.0f / (t * static_cast<float> (sampleRate)));
+            };
+
+            switch (stage)
+            {
+                case Stage::Idle:
+                    value = 0.0f;
+                    break;
+
+                case Stage::Attack:
+                {
+                    const float c = calcCoeff (aSec * 0.72f);
+                    value += c * (1.24f - value);
+                    if (value >= 1.0f)
+                    {
+                        value = 1.0f;
+                        stage = Stage::Decay;
+                    }
+                    break;
+                }
+
+                case Stage::Decay:
+                {
+                    const float c = calcCoeff (dSec);
+                    value += c * (sLevel - value);
+                    if (std::abs (value - sLevel) < 0.0005f)
+                    {
+                        value = sLevel;
+                        stage = Stage::Sustain;
+                    }
+                    break;
+                }
+
+                case Stage::Sustain:
+                {
+                    const float c = calcCoeff (0.06f);
+                    value += c * (sLevel - value);
+                    break;
+                }
+
+                case Stage::Release:
+                {
+                    const float c = calcCoeff (rSec * (1.0f + (1.0f - railFactor) * 0.35f));
+                    value += c * (-0.002f - value);
+                    if (value <= 0.0f)
+                    {
+                        value = 0.0f;
+                        stage = Stage::Idle;
+                    }
+                    break;
+                }
+            }
+
+            const float slewMs = 0.8f + (1.0f - railFactor) * 14.0f + starvation * 8.0f;
+            const float slewCoeff = 1.0f - std::exp (-1.0f / ((slewMs * 0.001f) * static_cast<float> (sampleRate)));
+            slewState += slewCoeff * (value - slewState);
+
+            return slewState;
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        Stage stage = Stage::Idle;
+        float value = 0.0f;
+        float slewState = 0.0f;
+    };
+
+    // ZDF / Topology-Preserving Transform 4-Pole Ladder Filter
+    class TPTLadderFilter
+    {
+    public:
+        void setSampleRate (double sr) { sampleRate = std::max (1.0, sr); }
+
+        void reset() { s1 = s2 = s3 = s4 = 0.0f; }
+
+        float process (float input, float cutoffHz, float resonance, bool is24dB, float driveScale)
+        {
+            const float nyquist = static_cast<float> (sampleRate) * 0.45f;
+            const float fc = juce::jlimit (20.0f, nyquist, cutoffHz);
+
+            const float wd = juce::MathConstants<float>::pi * fc / static_cast<float> (sampleRate);
+            const float g  = std::tan (wd);
+            const float G  = g / (1.0f + g);
+
+            const float hfTaper = juce::jlimit (0.48f, 1.0f, 1.0f - std::max (0.0f, fc - 2200.0f) / 14500.0f);
+            const float k = juce::jlimit (0.0f, 3.85f, resonance * 3.85f * hfTaper);
+
+            const float G2 = G * G;
+            const float G3 = G2 * G;
+            const float G4 = G2 * G2;
+
+            const float S = G3 * s1 + G2 * s2 + G * s3 + s4;
+
+            const float satIn = std::tanh (input * (0.85f * driveScale)) / std::max (0.75f, driveScale);
+            const float u = (satIn - k * std::tanh (S * 0.75f)) / (1.0f + k * G4);
+
+            auto tickPole = [&] (float x, float& state) -> float
+            {
+                const float v = (x - state) * G;
+                const float y = v + state;
+                state = y + v;
+                return y;
+            };
+
+            const float y1 = tickPole (u,  s1);
+            const float y2 = tickPole (y1, s2);
+            const float y3 = tickPole (y2, s3);
+            const float y4 = tickPole (y3, s4);
+
+            const float comp = 1.0f + 0.35f * resonance * hfTaper;
+            return (is24dB ? y4 : y2) * comp;
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float s1 = 0.0f, s2 = 0.0f, s3 = 0.0f, s4 = 0.0f;
+    };
+
+    class WinepressVoice
+    {
+    public:
+        struct Tolerances
+        {
+            float pitchCents   = 0.0f;
+            float cutoffRatio  = 1.0f;
+            float capTimeScale = 1.0f;
+            float biasOffset   = 0.0f;
+        };
+
+        void initVoice (int index, unsigned int seed)
+        {
+            voiceIndex = index;
+            std::mt19937 rng (seed + static_cast<unsigned int> (index * 7919));
+            std::uniform_real_distribution<float> dist (-1.0f, 1.0f);
+
+            tol.pitchCents   = dist (rng) * 14.0f;
+            tol.cutoffRatio  = dist (rng) * 0.14f;
+            tol.capTimeScale = dist (rng) * 0.16f;
+            tol.biasOffset   = dist (rng) * 0.12f;
+
+            driftPhase = (dist (rng) + 1.0f) * 3.14159f;
+            driftRate  = 0.18f + (dist (rng) + 1.0f) * 0.22f;
+        }
+
+        void prepare (double sr)
+        {
+            sampleRate = sr;
+            ampEnv.setSampleRate (sr);
+            fltEnv.setSampleRate (sr);
+            filter.setSampleRate (sr);
+            reset();
+        }
+
+        void reset()
+        {
+            phase1 = phase2 = subPhase = 0.0f;
+            millerLpState = outputLpState = 0.0f;
+            dcIn = dcOut = 0.0f;
+            ampEnv.reset();
+            fltEnv.reset();
+            filter.reset();
+            activeNote = -1;
+            velocity = 0.0f;
+        }
+
+        void noteOn (int midiNote, float vel, bool instantPitch)
+        {
+            activeNote = midiNote;
+            velocity   = vel;
+            targetMidi = static_cast<float> (midiNote);
+            if (instantPitch || currentMidi <= 0.0f)
+                currentMidi = targetMidi;
+
+            ampEnv.noteOn();
+            fltEnv.noteOn();
+            ageCounter = 0;
+        }
+
+        void noteOff()
+        {
+            ampEnv.noteOff();
+            fltEnv.noteOff();
+        }
+
+        bool isActive() const noexcept { return ampEnv.isActive(); }
+        int  getNote() const noexcept  { return activeNote; }
+        uint64_t getAge() const noexcept { return ageCounter; }
+
+        float renderSample (const GlobalParams& p, const ModBusValues& mod, float bPlusNorm, float rippleVolts)
+        {
+            if (! ampEnv.isActive())
+                return 0.0f;
+
+            ++ageCounter;
+
+            const float tolNorm = p.tolerancePct * 0.01f;
+            const float capScale = 1.0f + tol.capTimeScale * tolNorm;
+
+            const float starvation = juce::jlimit (0.0f, 1.0f, (120.0f - p.variacVolts) / 55.0f);
+            driftPhase += (driftRate * (1.0f + starvation * 2.5f)) / static_cast<float> (sampleRate);
+            if (driftPhase > juce::MathConstants<float>::twoPi)
+                driftPhase -= juce::MathConstants<float>::twoPi;
+
+            const float thermalCents   = std::sin (driftPhase) * (1.5f + starvation * 15.0f);
+            const float railDroopCents = (bPlusNorm - 1.0f) * (20.0f + starvation * 38.0f);
+            const float rippleCents    = rippleVolts * (12.0f + starvation * 28.0f);
+
+            const float starvedGlide = p.glideTime * capScale * (1.0f + starvation * 0.65f + (1.0f - bPlusNorm) * 0.5f);
+            const float glideSec     = std::max (0.0005f, starvedGlide);
+            const float glideCoeff   = 1.0f - std::exp (-1.0f / (glideSec * static_cast<float> (sampleRate)));
+            currentMidi += glideCoeff * (targetMidi - currentMidi);
+
+            // Pitch modulation from matrix (+/- 12 semitones max)
+            const float modAllSemis  = mod.vals[DestAllPitch]  * 12.0f;
+            const float modOsc1Semis = mod.vals[DestOsc1Pitch] * 12.0f + modAllSemis;
+            const float modOsc2Semis = mod.vals[DestOsc2Pitch] * 12.0f + modAllSemis;
+
+            const float baseNote   = currentMidi + (tol.pitchCents * tolNorm + thermalCents + railDroopCents + rippleCents) * 0.01f;
+            const float totalNote1 = baseNote + modOsc1Semis;
+            const float totalNote2 = baseNote + p.osc2Semi + (p.osc2Detune * 0.01f) + modOsc2Semis;
+
+            const float freq1 = 440.0f * std::pow (2.0f, (totalNote1 - 69.0f) / 12.0f);
+            const float freq2 = 440.0f * std::pow (2.0f, (totalNote2 - 69.0f) / 12.0f);
+
+            const float dt1 = juce::jlimit (0.00001f, 0.45f, freq1 / static_cast<float> (sampleRate));
+            const float dt2 = juce::jlimit (0.00001f, 0.45f, freq2 / static_cast<float> (sampleRate));
+
+            phase1 += dt1;
+            if (phase1 >= 1.0f) phase1 -= 1.0f;
+
+            phase2 += dt2;
+            if (phase2 >= 1.0f) phase2 -= 1.0f;
+
+            subPhase += dt1 * 0.5f;
+            if (subPhase >= 1.0f) subPhase -= 1.0f;
+
+            const float shape1 = juce::jlimit (0.0f, 1.0f, p.osc1Shape + mod.vals[DestOsc1Shape]);
+            const float shape2 = juce::jlimit (0.0f, 1.0f, p.osc2Shape + mod.vals[DestOsc2Shape]);
+
+            const float raw1 = generateMorphWave (phase1, dt1, shape1);
+            const float raw2 = generateMorphWave (phase2, dt2, shape2);
+            const float sub  = (subPhase < 0.5f ? 1.0f : -1.0f) - polyBlep (subPhase, dt1 * 0.5f)
+                             + polyBlep (std::fmod (subPhase + 0.5f, 1.0f), dt1 * 0.5f);
+
+            const float railHeadroom = juce::jlimit (0.45f, 1.0f, bPlusNorm + rippleVolts * 0.5f);
+            const float sagBiasShift = (1.0f - railHeadroom) * 0.25f;
+            const float bias1 = juce::jlimit (-1.0f, 1.0f, p.osc1Bias + tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc1Bias]);
+            const float bias2 = juce::jlimit (-1.0f, 1.0f, p.osc2Bias - tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc2Bias]);
+
+            const float tube1 = shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom);
+            const float tube2 = shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom);
+
+            // Pre-filter triode Miller capacitance roll-off
+            const float rawMix = (tube1 + tube2 + sub * p.subLevel * 0.65f) * 0.42f;
+            const float millerHz = 11500.0f - starvation * 4800.0f;
+            const float millerCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * millerHz / static_cast<float> (sampleRate));
+            millerLpState += millerCoeff * (rawMix - millerLpState);
+            const float oscMix = millerLpState;
+
+            // Envelopes
+            const float aEnv = ampEnv.process (p.ampA, p.ampD, p.ampS, p.ampR, capScale, bPlusNorm, starvation);
+            const float fEnv = fltEnv.process (p.fltA, p.fltD, p.fltS, p.fltR, capScale, bPlusNorm, starvation);
+
+            // Filter Cutoff & Resonance with Matrix Modulation
+            const float keyOffsetSemis = (currentMidi - 60.0f) * p.filterKeyTrack;
+            const float envSemis       = fEnv * p.filterEnvAmt * 48.0f;
+            const float modCutoffSemis = mod.vals[DestFilterCutoff] * 48.0f;
+            const float baseCutoff     = p.filterCutoff * (1.0f + tol.cutoffRatio * tolNorm) * railHeadroom;
+            const float maxCeiling     = p.filter24dB ? 14500.0f : 11500.0f;
+            const float modCutoff      = juce::jlimit (20.0f, maxCeiling,
+                                                       baseCutoff * std::pow (2.0f, (keyOffsetSemis + envSemis + modCutoffSemis) / 12.0f));
+
+            const float modRes = juce::jlimit (0.0f, 1.0f, p.filterRes + mod.vals[DestFilterRes]);
+
+            const float filtered = filter.process (oscMix, modCutoff, modRes, p.filter24dB,
+                                                   1.0f + (1.0f - railHeadroom) * 1.5f);
+
+            // VCA + Tremolo Modulation
+            const float ampMod = juce::jlimit (0.0f, 1.5f, 1.0f + mod.vals[DestAmpLevel] * 0.85f);
+            const float vcaOut = filtered * aEnv * ampMod * (0.35f + 0.65f * velocity) * railHeadroom;
+
+            // Post-VCA coupling roll-off
+            const float outLpHz = 14500.0f - starvation * 3500.0f;
+            const float outLpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * outLpHz / static_cast<float> (sampleRate));
+            outputLpState += outLpCoeff * (vcaOut - outputLpState);
+
+            constexpr float dcR = 0.9996f;
+            const float clean = outputLpState - dcIn + dcR * dcOut;
+            dcIn  = outputLpState;
+            dcOut = clean;
+
+            return clean;
+        }
+
+    private:
+        int voiceIndex = 0;
+        double sampleRate = 48000.0;
+        Tolerances tol;
+
+        int activeNote = -1;
+        float velocity = 0.0f;
+        float currentMidi = -1.0f;
+        float targetMidi  = 60.0f;
+        uint64_t ageCounter = 0;
+
+        float phase1 = 0.0f, phase2 = 0.0f, subPhase = 0.0f;
+        float millerLpState = 0.0f, outputLpState = 0.0f;
+        float driftPhase = 0.0f, driftRate = 0.25f;
+        float dcIn = 0.0f, dcOut = 0.0f;
+
+        AnalogADSR ampEnv;
+        AnalogADSR fltEnv;
+        TPTLadderFilter filter;
+
+        static float polyBlep (float t, float dt)
+        {
+            if (t < dt)
+            {
+                t /= dt;
+                return t + t - t * t - 1.0f;
+            }
+            if (t > 1.0f - dt)
+            {
+                t = (t - 1.0f) / dt;
+                return t * t + t + t + 1.0f;
+            }
+            return 0.0f;
+        }
+
+        static float generateMorphWave (float t, float dt, float shape)
+        {
+            float saw = 2.0f * t - 1.0f - polyBlep (t, dt);
+
+            if (shape <= 0.5f)
+            {
+                const float tri = 1.0f - 4.0f * std::abs (std::round (t - 0.25f) - (t - 0.25f));
+                const float blend = shape * 2.0f;
+                return tri * (1.0f - blend) + saw * blend;
+            }
+            else
+            {
+                const float blend = (shape - 0.5f) * 2.0f;
+                const float pw = 0.5f - blend * 0.32f;
+                float sq = (t < pw) ? 1.0f : -1.0f;
+                sq += polyBlep (t, dt);
+                sq -= polyBlep (std::fmod (t + (1.0f - pw), 1.0f), dt);
+                return saw * (1.0f - blend) + sq * blend;
+            }
+        }
+
+        static float shapeTriode (float x, float bias, float railHeadroom)
+        {
+            const float gain = 1.15f / railHeadroom;
+            const float shifted = x * gain + bias * 0.55f;
+            const float pos = shifted / (1.0f + 0.55f * std::abs (shifted));
+            const float neg = std::tanh (shifted * 0.85f) / 0.85f;
+            const float raw = (shifted >= 0.0f) ? pos : neg;
+
+            const float bShift = bias * 0.55f;
+            const float bOff = (bShift >= 0.0f)
+                             ? (bShift / (1.0f + 0.55f * std::abs (bShift)))
+                             : (std::tanh (bShift * 0.85f) / 0.85f);
+            return (raw - bOff) * railHeadroom;
+        }
+    };
+
+    class PolySynthEngine
+    {
+    public:
+        static constexpr int kMaxVoices = 16;
+
+        PolySynthEngine()
+        {
+            for (int i = 0; i < kMaxVoices; ++i)
+                voices[static_cast<size_t> (i)].initVoice (i, 197409u);
+
+            lfos[0].init (10139u);
+            lfos[1].init (29173u);
+        }
+
+        void prepare (double sr)
+        {
+            sampleRate = sr;
+            bPlusRail = 1.0f;
+            mainsPhase = 0.0f;
+            xfmrMemL = xfmrMemR = 0.0f;
+            outDcInL = outDcOutL = outDcInR = outDcOutR = 0.0f;
+            nodeSlewStates.fill (0.0f);
+            for (auto& lfo : lfos)
+                lfo.prepare (sr);
+            for (auto& v : voices)
+                v.prepare (sr);
+        }
+
+        void handleMidiMessage (const juce::MidiMessage& msg, int voiceLimit, float glideTime)
+        {
+            if (msg.isNoteOn())
+            {
+                const int note = msg.getNoteNumber();
+                const float vel = msg.getFloatVelocity();
+                const bool anyHeld = countActiveVoices (voiceLimit) > 0;
+
+                for (int i = 0; i < voiceLimit; ++i)
+                {
+                    if (voices[static_cast<size_t> (i)].isActive()
+                        && voices[static_cast<size_t> (i)].getNote() == note)
+                    {
+                        voices[static_cast<size_t> (i)].noteOn (note, vel, glideTime <= 0.002f);
+                        return;
+                    }
+                }
+
+                int chosen = -1;
+                for (int i = 0; i < voiceLimit; ++i)
+                {
+                    if (! voices[static_cast<size_t> (i)].isActive())
+                    {
+                        chosen = i;
+                        break;
+                    }
+                }
+
+                if (chosen < 0)
+                {
+                    uint64_t oldestAge = 0;
+                    chosen = 0;
+                    for (int i = 0; i < voiceLimit; ++i)
+                    {
+                        if (voices[static_cast<size_t> (i)].getAge() >= oldestAge)
+                        {
+                            oldestAge = voices[static_cast<size_t> (i)].getAge();
+                            chosen = i;
+                        }
+                    }
+                }
+
+                voices[static_cast<size_t> (chosen)].noteOn (note, vel, ! anyHeld || glideTime <= 0.002f);
+            }
+            else if (msg.isNoteOff())
+            {
+                const int note = msg.getNoteNumber();
+                for (int i = 0; i < kMaxVoices; ++i)
+                {
+                    if (voices[static_cast<size_t> (i)].isActive()
+                        && voices[static_cast<size_t> (i)].getNote() == note)
+                    {
+                        voices[static_cast<size_t> (i)].noteOff();
+                    }
+                }
+            }
+            else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+            {
+                for (auto& v : voices)
+                    v.reset();
+            }
+        }
+
+        void renderSample (const GlobalParams& p, float& outL, float& outR)
+        {
+            const int activeLimit = juce::jlimit (1, kMaxVoices, p.voiceLimit);
+            const float variacNorm = juce::jlimit (0.5f, 1.0f, p.variacVolts / 120.0f);
+            const float starvation = juce::jlimit (0.0f, 1.0f, (120.0f - p.variacVolts) / 55.0f);
+            const float sagAmt     = p.rectifierSagPct * 0.01f;
+
+            // 60 Hz AC Mains -> 120 Hz Full-Wave Rectifier Ripple
+            mainsPhase += 60.0f / static_cast<float> (sampleRate);
+            if (mainsPhase >= 1.0f)
+                mainsPhase -= 1.0f;
+
+            const float fullWavePhase = std::fmod (mainsPhase * 2.0f, 1.0f);
+            const float rawRipple     = (1.0f - fullWavePhase) - 0.5f;
+            const float railDroopAmt  = std::max (0.0f, 1.0f - bPlusRail);
+            const float rippleDepth   = (0.0008f + starvation * 0.0085f + railDroopAmt * 0.012f) * (0.25f + 0.75f * sagAmt);
+            const float rippleVolts   = rawRipple * rippleDepth;
+
+            // Process Dirty LFO 1 & LFO 2 + 4 CV-Slew Routing Nodes
+            const float lfoOut[2] = {
+                lfos[0].process (p.lfos[0], p.hostBpm, starvation, rippleVolts),
+                lfos[1].process (p.lfos[1], p.hostBpm, starvation, rippleVolts)
+            };
+
+            ModBusValues modBus;
+            modBus.clear();
+
+            for (int n = 0; n < 4; ++n)
+            {
+                const auto& node = p.modNodes[static_cast<size_t> (n)];
+                const float src  = lfoOut[n / 2]; // Nodes 0,1 = LFO 1; Nodes 2,3 = LFO 2
+
+                // Dedicated per-node CV Slew (RC lag filter)
+                if (node.slewMs <= 0.1f)
+                {
+                    nodeSlewStates[static_cast<size_t> (n)] = src;
+                }
+                else
+                {
+                    const float tauSec = node.slewMs * 0.001f;
+                    const float coeff  = 1.0f - std::exp (-1.0f / (tauSec * static_cast<float> (sampleRate)));
+                    nodeSlewStates[static_cast<size_t> (n)] += coeff * (src - nodeSlewStates[static_cast<size_t> (n)]);
+                }
+
+                if (node.dest > DestOff && node.dest < kNumModDests && std::abs (node.depth) > 0.0001f)
+                    modBus.vals[static_cast<size_t> (node.dest)] += nodeSlewStates[static_cast<size_t> (n)] * node.depth;
+            }
+
+            const float effectiveSpread = juce::jlimit (0.0f, 100.0f, p.spreadPct + modBus.vals[DestSpread] * 100.0f);
+
+            float sumL = 0.0f;
+            float sumR = 0.0f;
+            float totalCurrentDraw = 0.0f;
+
+            for (int i = 0; i < activeLimit; ++i)
+            {
+                auto& v = voices[static_cast<size_t> (i)];
+                if (! v.isActive())
+                    continue;
+
+                const float mono = v.renderSample (p, modBus, bPlusRail, rippleVolts);
+                totalCurrentDraw += std::abs (mono);
+
+                const float pan = computeVoicePan (i, activeLimit, effectiveSpread);
+                const float angle = (pan + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
+                sumL += mono * std::cos (angle);
+                sumR += mono * std::sin (angle);
+            }
+
+            // 5U4GB Vacuum Tube Rectifier Power Supply B+ Sag & Recovery
+            const float targetRail = variacNorm * (1.0f - juce::jlimit (0.0f, 0.36f, totalCurrentDraw * 0.085f * sagAmt));
+
+            const bool drooping = (targetRail < bPlusRail);
+            const float timeSec = drooping ? 0.016f : (0.16f + sagAmt * 0.34f);
+            const float coeff   = 1.0f - std::exp (-1.0f / (timeSec * static_cast<float> (sampleRate)));
+            bPlusRail += coeff * (targetRail - bPlusRail);
+
+            const float masterGain        = juce::Decibels::decibelsToGain (p.masterGainDb) * 2.0f; // +6 dB overall output boost
+            const float voiceHeadroomComp = (activeLimit > 8) ? 0.34f : 0.42f;
+            const float railCeiling       = juce::jlimit (0.48f, 1.0f, bPlusRail);
+
+            outL = processPowerTubeChannel (sumL * masterGain * voiceHeadroomComp, railCeiling, starvation, xfmrMemL, outDcInL, outDcOutL);
+            outR = processPowerTubeChannel (sumR * masterGain * voiceHeadroomComp, railCeiling, starvation, xfmrMemR, outDcInR, outDcOutR);
+        }
+
+        float getCurrentBPlusVolts() const noexcept { return bPlusRail * 120.0f; }
+
+        int countActiveVoices (int limit) const noexcept
+        {
+            int count = 0;
+            for (int i = 0; i < limit; ++i)
+                if (voices[static_cast<size_t> (i)].isActive())
+                    ++count;
+            return count;
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float bPlusRail = 1.0f;
+        float mainsPhase = 0.0f;
+        float xfmrMemL = 0.0f, xfmrMemR = 0.0f;
+        float outDcInL = 0.0f, outDcOutL = 0.0f;
+        float outDcInR = 0.0f, outDcOutR = 0.0f;
+
+        std::array<DirtyLFO, 2> lfos;
+        std::array<float, 4> nodeSlewStates {};
+        std::array<WinepressVoice, kMaxVoices> voices;
+
+        float processPowerTubeChannel (float x, float railCeiling, float starvation,
+                                       float& xfmrMem, float& dcIn, float& dcOut) const
+        {
+            const float lfCoeff = std::exp (-juce::MathConstants<float>::twoPi * 42.0f / static_cast<float> (sampleRate));
+            xfmrMem = lfCoeff * xfmrMem + (1.0f - lfCoeff) * x;
+
+            const float coreDrive = x + (0.16f + starvation * 0.22f) * std::tanh (xfmrMem * 1.5f);
+
+            const float scaled   = coreDrive / railCeiling;
+            const float asymEven = (0.04f + starvation * 0.06f) * (scaled * scaled) / (1.0f + std::abs (scaled));
+            const float pentode  = (std::tanh (scaled * 1.05f) / 1.05f + asymEven) * railCeiling;
+
+            constexpr float dcR = 0.9996f;
+            const float clean = pentode - dcIn + dcR * dcOut;
+            dcIn  = pentode;
+            dcOut = clean;
+            return clean;
+        }
+
+        static float computeVoicePan (int voiceIdx, int totalVoices, float spreadPct)
+        {
+            const float s = juce::jlimit (0.0f, 100.0f, spreadPct) * 0.01f;
+            if (s <= 0.001f)
+                return 0.0f;
+
+            const float side = (voiceIdx % 2 == 0) ? -1.0f : 1.0f;
+
+            if (s <= 0.80f)
+            {
+                const float norm = s / 0.80f;
+                const float tier = static_cast<float> (voiceIdx / 2 + 1)
+                                 / static_cast<float> (std::max (1, totalVoices / 2));
+                return side * norm * (0.28f + 0.54f * tier);
+            }
+            else
+            {
+                const float dualBlend = (s - 0.80f) / 0.20f;
+                const float tier = static_cast<float> (voiceIdx / 2 + 1)
+                                 / static_cast<float> (std::max (1, totalVoices / 2));
+                const float fanPan = side * (0.28f + 0.54f * tier);
+                return fanPan + dualBlend * (side - fanPan);
+            }
+        }
+    };
+}
