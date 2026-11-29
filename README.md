@@ -1,2 +1,120 @@
 # Winepress
-Thermionic Polyphonic Synth
+VST3 8 or 16-voice custom analog-modeled polyphonic synthesizer, vibe-coded and then refined with a human touch
+
+## Overview & Design Philosophy  
+
+Winepress is an 8- or 16-voice polyphonic synthesizer modeled around vintage thermionic vacuum tube circuits, passive capacitor envelopes, and an interactive high-voltage power supply. Rather than treating each voice as an isolated mathematical oscillator, every active voice in Winepress draws current from a shared 5U4GB tube-rectified B+ voltage rail fed by a front-panel AC-X line transformer.  
+
+When dense chords are played, high current draw causes the B+ rail to sag dynamically, gently compressing headroom, shifting triode grid bias, slowing capacitor slew rates, and introducing subtle 120 Hz full-wave rectifier ripple. Paired with per-voice passive component tolerances, continuous waveform morphing, noisy LFOs, and per-node CV slew, Winepress naturally produces living harmonic movement even before external modulation is applied.  
+
+## Per-Voice & Global Signal Flow  
+
+Each voice generates two continuous-morph oscillators and a sub-oscillator, drives them through asymmetric triode grid-conduction stages, filters the summed signal through a zero-delay-feedback (ZDF) transistor ladder filter, and shapes amplitude through a capacitor-coupled VCA before summing into the shared stereo power-tube output stage.  
+
+* **Per-Voice Component Tolerances:** At initialization, each of the 16 voices receives deterministic analog tolerances for pitch offset, filter cutoff tracking, capacitor charge/discharge timing, and triode grid bias, scaled globally by the Comp Tolerance trimmer.  
+
+* **Shared B+ Power Coupling:** Every active voice feeds its instantaneous current draw back into the shared power supply, modulating pitch stability, filter cutoff ceiling, and envelope slew across all sounding notes simultaneously.
+
+## Oscillators & Triode Grid Saturation  
+
+Winepress employs PolyBLEP anti-aliased oscillators with continuous morphing and asymmetric triode wave-shaping stages.  
+
+## ZDF Ladder Filter & Capacitor Envelopes  
+
+The filter section implements a Topology-Preserving Transform (ZDF/TPT) 4-pole ladder filter with selectable 12 dB (2-pole) or 24 dB (4-pole) slopes. Internal feedback incorporates frequency-dependent high-frequency resonance tapering so self-oscillation stays musical and controlled across the keyboard.  
+
+* **RC Capacitor Envelopes (AMP & FLT):** Both ADSR generators model exponential RC capacitor charging toward an internal overshoot rail with voltage-starved output slew. Lowering AC-X voltage increases capacitor inertia, giving even short attacks a velvety, rounded transient edge.
+
+## B+ Power Supply, AC-X & Calibration Drawer
+
+The B+ Power section and expandable MORE calibration drawer govern the global electrical behavior and voice distribution of the synthesizer.  
+
+* **Voice Spread:** Fans alternating voices across the stereo field up to 80%, transitioning into hard left/right dual-channel panning from 80% to 100%.  
+
+* **Comp Tolerance:** Scales per-voice analog drift in pitch, filter cutoff, envelope capacitor timing, and triode grid bias.  
+
+* **Rectifier Sag:** Controls the depth and recovery time of the 5U4GB vacuum-tube rectifier B+ voltage droop during polyphonic chord swells.
+
+## Dirty LFOs & CV-Slew Modulation Matrix
+
+Clicking MATRIX in the top header flips the center display from the dual-trace oscilloscope to two ACX-coupled noisy LFOs feeding four independent modulation routing nodes.  
+
+## Screenshots
+
+<img width="1182" height="750" alt="Winepress" src="https://github.com/user-attachments/assets/d4e997ee-a4fb-46ac-bc49-153badf0653a" />  
+<img width="1182" height="876" alt="Winepress 2" src="https://github.com/user-attachments/assets/079599ba-1126-43be-b06a-1610bbd55a1e" />  
+
+# Installation
+
+Currently, Winepress is released for Windows 10/11 only, but Mac and Linux releases are coming soon. To grab the latest prebuilt release, head to the [releases page.](https://github.com/akbrucke/Winepress/releases) Included with the release download is a thorough user manual and a collection of presets.  
+
+## Building from Source (Windows)
+
+Maple uses CMake and automatically fetches JUCE (`9.0.5`) during configuration. No manual SDK downloads or git submodules are required.
+
+### Prerequisites
+* **Git**
+* **CMake 3.22 or newer**
+* **Visual Studio 2022** (Community Edition or newer) with the **Desktop development with C++** workload installed
+
+### Build Steps
+
+1. Clone the repository
+   
+2. Open a terminal in the root folder and run  
+`cmake -B build -G "Visual Studio 17 2022" -A x64`  
+And then compile the release build:  
+`cmake --build build --config Release`
+
+3. Locate & Install the VST3 Plugin  
+The finished VST3 bundle will be located in `build\Maple_artefacts\Release\VST3\Maple.vst3`  
+Copy `Maple.vst3` into your system VST3 folder so your DAW can detect it.  
+On Windows, this would be: `C:\Program Files\Common Files\VST3\`
+
+## Building from Source (macOS, Apple silicon)
+
+### Prerequisites
+* **Xcode Command Line Tools**  
+* **Homebrew**  
+* **CMake 3.22 or newer**  
+* **Ninja**  
+(Full Xcode is not required)  
+
+### Build Steps
+
+1. Clone the repository  
+
+2. Open a terminal in the root folder and run  
+`cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`   
+then `cmake --build build`  
+
+3. Locate & Install the VST3 Plugin  
+The finished VST3 bundle will be located in `build\Maple_artefacts\Release\VST3\Maple.vst3`  
+Copy `Maple.vst3` into your system VST3 folder so your DAW can detect it.  
+On macOS, this would be: `~/Library/Audio/Plug-Ins/VST3/`  
+
+- *Note that Logic Pro and GarageBand only load Audio Units, so they won't see the VST3*  
+
+## Building from Source (Linux)  
+
+### Prerequisites  
+* JUCE 8 requires standard C++ build tools along with X11, FreeType, ALSA, and WebKit/GTK development headers to compile VST3 targets on Linux.  
+
+### Build Steps
+
+1. Clone the repository  
+
+2. Open a terminal in the root folder and run  
+`cmake -B build -DCMAKE_BUILD_TYPE=Release`  
+And then compile the release build:  
+`cmake --build build --config Release`  
+
+3. Locate & Install the VST3 Plugin
+The finished VST3 bundle will be located in `build\Maple_artefacts\Release\VST3\Maple.vst3`  
+Copy `Maple.vst3` into your system VST3 folder so your DAW can detect it.  
+On Linux, this would be: `~/.vst3`  
+
+## Changelog  
+
+WINEPRESS V0.9.0 (November 29, 2026)  
+-Released
