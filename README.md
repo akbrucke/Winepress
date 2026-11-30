@@ -1,3 +1,4 @@
+![GitHub Release](https://img.shields.io/github/v/release/akbrucke/Winepress?color=%23C1385B)
 # Winepress
 <p align="center">
    <img width="546" height="131" alt="WinepressLogo" src="https://github.com/user-attachments/assets/95e3c9ba-7fe1-4561-9e9e-d70211c753c4" />
@@ -46,11 +47,13 @@ Clicking MATRIX in the top header flips the center display from the dual-trace o
 
 Winepress includes native microtuning support via direct Scala (.scl and .kbm) file loading and real-time ODDSound MTS-ESP client integration. Accessible from the expandable calibration drawer, you can import custom scale definitions and keyboard mappings - complete with unmapped-key filtering and XML preset state saving - or toggle MTS-ESP to lock automatically onto a session-wide tuning master. Every active voice continuously tracks tuning updates per sample, allowing smooth, real-time pitch morphing across sustained chords without retriggering envelopes or losing Winepress's per-voice analog tolerance and voltage-starved pitch drift.  
 
-## Screenshots
-Winepress also has a "White Wine" light mode theme that you can toggle by clicking the logo.  
+## Screenshots 
 
 <img width="982" height="640" alt="Winepress" src="https://github.com/user-attachments/assets/55f8c1c6-fe4f-4fc2-adf1-ee8e9ae2073f" />
 <img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/f28c864d-f54b-4106-985e-08e02c7ca6ca" />
+
+## Theme Studio
+Clicking the Winepress logo opens the Theme Studio, where you can select from available themes, as well as create your own and save them to the themes folder (created automatically on startup.) Themes are stored as simple XML files. A repo with more themes will be available soon.  
 
 # Installation
 
@@ -123,10 +126,10 @@ Copy `Maple.vst3` into your system VST3 folder so your DAW can detect it.
 On Linux, this would be: `~/.vst3`  
 
 ## Changelog  
+WINEPRESS v1.1.0 (November 30, 2026)  
+-Added Theme Studio: click the logo to open a separate window to select, create, and save themes (stored in your local Winepress presets folder inside a new folder called Themes.) Opening the plugin for the first time creates the Themes folder and populates it with the two stock themes.  
+-Turning Slew to zero on either LFO no longer makes the LFO modulation noise audible through the signal.  
+-The Glide function has been updated to feel predictable and consistent.  
 
 WINEPRESS v1.0.0 (November 30, 2026)  
 -Released
-
-KNOWN BUGS:  
--Turning Slew to zero on either LFO makes the LFO noise audible through the signal, when it's supposed to just be a modulation tool. This will be solved in the next release.  
--The Glide function feels inconsistent and triggers seemingly randomly at times. This will be solved in the next release.  
