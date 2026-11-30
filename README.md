@@ -1,5 +1,5 @@
 # Winepress
-VST3 8 or 16-voice custom analog-modeled polyphonic synthesizer, vibe-coded and then refined with a human touch
+VST3 8 or 16-voice custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and then refined with a human touch
 
 ## Overview & Design Philosophy  
 
@@ -41,8 +41,8 @@ Clicking MATRIX in the top header flips the center display from the dual-trace o
 
 ## Screenshots
 
-<img width="1182" height="750" alt="Winepress" src="https://github.com/user-attachments/assets/d4e997ee-a4fb-46ac-bc49-153badf0653a" />  
-<img width="1182" height="876" alt="Winepress 2" src="https://github.com/user-attachments/assets/079599ba-1126-43be-b06a-1610bbd55a1e" />  
+<img width="982" height="640" alt="Winepress" src="https://github.com/user-attachments/assets/47746293-8940-4b79-b00f-3faaffba793f" />  
+<img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/81f6ceb2-d9b4-4775-8e22-083018d108d4" />  
 
 # Installation
 
