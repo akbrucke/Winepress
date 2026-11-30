@@ -1,4 +1,7 @@
 # Winepress
+<p align="center">
+   <img width="546" height="131" alt="WinepressLogo" src="https://github.com/user-attachments/assets/95e3c9ba-7fe1-4561-9e9e-d70211c753c4" />
+</p>
 VST3 custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and then refined with a human touch
 
 ## Overview & Design Philosophy  
@@ -46,8 +49,8 @@ Winepress includes native microtuning support via direct Scala (.scl and .kbm) f
 ## Screenshots
 Winepress also has a "White Wine" light mode theme that you can toggle by clicking the logo.  
 
-<img width="982" height="640" alt="Winepress" src="https://github.com/user-attachments/assets/47746293-8940-4b79-b00f-3faaffba793f" />  
-<img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/81f6ceb2-d9b4-4775-8e22-083018d108d4" />  
+<img width="982" height="640" alt="Winepress" src="https://github.com/user-attachments/assets/55f8c1c6-fe4f-4fc2-adf1-ee8e9ae2073f" />
+<img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/f28c864d-f54b-4106-985e-08e02c7ca6ca" />
 
 # Installation
 
