@@ -1,5 +1,5 @@
 # Winepress
-VST3 8 or 16-voice custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and then refined with a human touch
+VST3 custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and then refined with a human touch
 
 ## Overview & Design Philosophy  
 
