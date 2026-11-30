@@ -40,11 +40,12 @@
   <PARAM id="mod2BDest" value="0.0"/>
   <PARAM id="mod2BSlew" value="122.5"/>
   <PARAM id="osc1Bias" value="100.0"/>
+  <PARAM id="osc1Drive" value="0.0"/>
   <PARAM id="osc1Level" value="100.0"/>
   <PARAM id="osc1On" value="1.0"/>
   <PARAM id="osc1Shape" value="18.80000114440918"/>
   <PARAM id="osc2Bias" value="-34.5"/>
-  <PARAM id="osc2Detune" value="23.80000305175781"/>
+  <PARAM id="osc2Detune" value="7.0"/>
   <PARAM id="osc2Level" value="100.0"/>
   <PARAM id="osc2On" value="1.0"/>
   <PARAM id="osc2Semi" value="0.0"/>
@@ -55,8 +56,4 @@
   <PARAM id="variac" value="120.0"/>
   <PARAM id="voiceMode" value="0.0"/>
   <PARAM id="voiceSpread" value="50.0"/>
-  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
-  <PARAM id="osc1Drive" value="0.0"/>
-  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
-  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
 </PARAMETERS>

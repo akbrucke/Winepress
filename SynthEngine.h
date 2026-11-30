@@ -98,6 +98,7 @@ namespace WinepressDSP
             sampleRate = std::max (1.0, sr);
             phase = 0.0f;
             pinkState = 0.0f;
+            whiteLpState = 0.0f;
         }
 
         float process (const LfoParams& lp, double hostBpm, float starvation, float mainsRipple)
@@ -142,12 +143,16 @@ namespace WinepressDSP
                 cleanWave = saw * (1.0f - b) + sqSh * b;
             }
 
+            // Band-limit thermal noise to sub-audio CV drift (~85 Hz) so Slew = 0 ms never leaks white noise
             const float white = dist (rng);
-            pinkState = 0.965f * pinkState + 0.035f * white;
+            const float noiseCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 85.0f / static_cast<float> (sampleRate));
+            whiteLpState += noiseCoeff * (white - whiteLpState);
+            pinkState = 0.985f * pinkState + 0.015f * whiteLpState;
 
             const float baseNoise = lp.noisePct * 0.01f;
             const float totalNoiseAmt = juce::jlimit (0.0f, 1.25f, baseNoise * (0.45f + starvation * 1.45f) + starvation * 0.28f);
-            const float dirtyComponent = (pinkState * 3.2f + white * 0.25f) * totalNoiseAmt + mainsRipple * (8.0f + starvation * 22.0f);
+            const float dirtyComponent = (pinkState * 4.5f + whiteLpState * 0.65f) * totalNoiseAmt
+                                       + mainsRipple * (8.0f + starvation * 22.0f);
 
             return juce::jlimit (-1.35f, 1.35f, cleanWave + dirtyComponent);
         }
@@ -156,6 +161,7 @@ namespace WinepressDSP
         double sampleRate = 48000.0;
         float phase = 0.0f;
         float pinkState = 0.0f;
+        float whiteLpState = 0.0f;
         float shValue = 0.0f;
         std::mt19937 rng { 44100u };
         std::uniform_real_distribution<float> dist { -1.0f, 1.0f };
@@ -707,16 +713,10 @@ namespace WinepressDSP
                 const auto& node = p.modNodes[static_cast<size_t> (n)];
                 const float src  = lfoOut[n / 2];
 
-                if (node.slewMs <= 0.1f)
-                {
-                    nodeSlewStates[static_cast<size_t> (n)] = src;
-                }
-                else
-                {
-                    const float tauSec = node.slewMs * 0.001f;
-                    const float coeff  = 1.0f - std::exp (-1.0f / (tauSec * static_cast<float> (sampleRate)));
-                    nodeSlewStates[static_cast<size_t> (n)] += coeff * (src - nodeSlewStates[static_cast<size_t> (n)]);
-                }
+                const float effectiveSlewMs = std::max (0.6f, node.slewMs);
+                const float tauSec = effectiveSlewMs * 0.001f;
+                const float coeff  = 1.0f - std::exp (-1.0f / (tauSec * static_cast<float> (sampleRate)));
+                nodeSlewStates[static_cast<size_t> (n)] += coeff * (src - nodeSlewStates[static_cast<size_t> (n)]);
 
                 if (node.dest > DestOff && node.dest < kNumModDests && std::abs (node.depth) > 0.0001f)
                     modBus.vals[static_cast<size_t> (node.dest)] += nodeSlewStates[static_cast<size_t> (n)] * node.depth;
