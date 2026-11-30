@@ -4,46 +4,214 @@
 namespace WinepressThemes
 {
     static const WinepressThemeColors kPinotNoirTheme {
-        /* bgCanvas        */ juce::Colour::fromString ("FF0C090A"),
-        /* panelCard       */ juce::Colour::fromString ("FF190E12"),
-        /* drawerCard      */ juce::Colour::fromString ("FF211117"),
-        /* borderLine      */ juce::Colour::fromString ("FF3B1D27"),
-        /* scopeGrid       */ juce::Colour::fromString ("FF2B151D"),
-        /* textPrimary     */ juce::Colour::fromString ("FFE2E5EA"),
-        /* textMuted       */ juce::Colour::fromString ("FF989CA6"),
-        /* accentDeep      */ juce::Colour::fromString ("FF9E1B3B"),
-        /* accentPrimary   */ juce::Colour::fromString ("FFD43D63"),
-        /* accentSecondary */ juce::Colour::fromString ("FFE59A4C")
+        juce::Colour::fromString ("FF0C090A"),
+        juce::Colour::fromString ("FF190E12"),
+        juce::Colour::fromString ("FF211117"),
+        juce::Colour::fromString ("FF3B1D27"),
+        juce::Colour::fromString ("FF2B151D"),
+        juce::Colour::fromString ("FFE2E5EA"),
+        juce::Colour::fromString ("FF989CA6"),
+        juce::Colour::fromString ("FF9E1B3B"),
+        juce::Colour::fromString ("FFD43D63"),
+        juce::Colour::fromString ("FFE59A4C")
     };
 
     static const WinepressThemeColors kWhiteWineTheme {
-        /* bgCanvas        */ juce::Colour::fromString ("FFF3EFE6"),
-        /* panelCard       */ juce::Colour::fromString ("FFE8E2D4"),
-        /* drawerCard      */ juce::Colour::fromString ("FFDFD8C7"),
-        /* borderLine      */ juce::Colour::fromString ("FFBFC3B0"),
-        /* scopeGrid       */ juce::Colour::fromString ("FFD5D8C7"),
-        /* textPrimary     */ juce::Colour::fromString ("FF1E241C"),
-        /* textMuted       */ juce::Colour::fromString ("FF5C6558"),
-        /* accentDeep      */ juce::Colour::fromString ("FF386628"),
-        /* accentPrimary   */ juce::Colour::fromString ("FF4E8537"),
-        /* accentSecondary */ juce::Colour::fromString ("FFB87A24")
+        juce::Colour::fromString ("FFF3EFE6"),
+        juce::Colour::fromString ("FFE8E2D4"),
+        juce::Colour::fromString ("FFDFD8C7"),
+        juce::Colour::fromString ("FFBFC3B0"),
+        juce::Colour::fromString ("FFD5D8C7"),
+        juce::Colour::fromString ("FF1E241C"),
+        juce::Colour::fromString ("FF5C6558"),
+        juce::Colour::fromString ("FF386628"),
+        juce::Colour::fromString ("FF4E8537"),
+        juce::Colour::fromString ("FFB87A24")
     };
 
-    static bool gUseWhiteWine = false;
+    static WinepressThemeColors gCurrentTheme = kPinotNoirTheme;
+    static juce::String gCurrentThemeName = "Pinot Noir";
+    static bool gInitialized = false;
+
+    juce::File getThemesDirectory()
+    {
+        auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                       .getChildFile ("VST3 Presets")
+                       .getChildFile ("Hanging Puppet Audio")
+                       .getChildFile ("Winepress")
+                       .getChildFile ("Themes");
+        if (! dir.exists())
+            dir.createDirectory();
+        return dir;
+    }
+
+    bool saveThemeToFile (const juce::File& file, const juce::String& themeName, const WinepressThemeColors& c)
+    {
+        auto xml = std::make_unique<juce::XmlElement> ("WinepressTheme");
+        xml->setAttribute ("name", themeName);
+
+        auto addCol = [&xml] (const char* id, juce::Colour col)
+        {
+            auto* el = xml->createNewChildElement ("Color");
+            el->setAttribute ("id", id);
+            el->setAttribute ("value", col.toString());
+        };
+
+        addCol ("bgCanvas",        c.bgCanvas);
+        addCol ("panelCard",       c.panelCard);
+        addCol ("drawerCard",      c.drawerCard);
+        addCol ("borderLine",      c.borderLine);
+        addCol ("scopeGrid",       c.scopeGrid);
+        addCol ("textPrimary",     c.textPrimary);
+        addCol ("textMuted",       c.textMuted);
+        addCol ("accentDeep",      c.accentDeep);
+        addCol ("accentPrimary",   c.accentPrimary);
+        addCol ("accentSecondary", c.accentSecondary);
+
+        return xml->writeTo (file);
+    }
+
+    bool loadThemeFromFile (const juce::File& file, WinepressThemeColors& outColors, juce::String& outName)
+    {
+        auto xml = juce::XmlDocument::parse (file);
+        if (xml == nullptr || ! xml->hasTagName ("WinepressTheme"))
+            return false;
+
+        outColors = kPinotNoirTheme;
+        outName = xml->getStringAttribute ("name", file.getFileNameWithoutExtension());
+
+        for (auto* child : xml->getChildIterator())
+        {
+            if (! child->hasTagName ("Color"))
+                continue;
+
+            const auto id  = child->getStringAttribute ("id");
+            const auto hex = child->getStringAttribute ("value").trim();
+            if (hex.isEmpty())
+                continue;
+
+            const auto col = hex.startsWithChar ('#')
+                           ? juce::Colour::fromString ("FF" + hex.substring (1))
+                           : juce::Colour::fromString (hex.length() == 6 ? ("FF" + hex) : hex);
+
+            if      (id == "bgCanvas")        outColors.bgCanvas        = col;
+            else if (id == "panelCard")       outColors.panelCard       = col;
+            else if (id == "drawerCard")      outColors.drawerCard      = col;
+            else if (id == "borderLine")      outColors.borderLine      = col;
+            else if (id == "scopeGrid")       outColors.scopeGrid       = col;
+            else if (id == "textPrimary")     outColors.textPrimary     = col;
+            else if (id == "textMuted")       outColors.textMuted       = col;
+            else if (id == "accentDeep")      outColors.accentDeep      = col;
+            else if (id == "accentPrimary")   outColors.accentPrimary   = col;
+            else if (id == "accentSecondary") outColors.accentSecondary = col;
+        }
+        return true;
+    }
+
+    void ensureDefaultThemesExist()
+    {
+        const auto dir = getThemesDirectory();
+        const auto pinotFile = dir.getChildFile ("Pinot Noir.xml");
+        const auto whiteFile = dir.getChildFile ("White Wine.xml");
+
+        if (! pinotFile.existsAsFile())
+            saveThemeToFile (pinotFile, "Pinot Noir", kPinotNoirTheme);
+        if (! whiteFile.existsAsFile())
+            saveThemeToFile (whiteFile, "White Wine", kWhiteWineTheme);
+    }
+
+    void persistActiveThemeName (const juce::String& name)
+    {
+        const auto stateFile = getThemesDirectory().getChildFile ("active_theme.txt");
+        stateFile.replaceWithText (name);
+    }
+
+    void initializeIfNeeded()
+    {
+        if (gInitialized)
+            return;
+        gInitialized = true;
+
+        ensureDefaultThemesExist();
+        const auto stateFile = getThemesDirectory().getChildFile ("active_theme.txt");
+        if (stateFile.existsAsFile())
+        {
+            const auto savedName = stateFile.loadFileAsString().trim();
+            if (savedName.isNotEmpty() && loadThemeByName (savedName))
+                return;
+        }
+        gCurrentTheme = kPinotNoirTheme;
+        gCurrentThemeName = "Pinot Noir";
+    }
 
     const WinepressThemeColors& getCurrent()
     {
-        return gUseWhiteWine ? kWhiteWineTheme : kPinotNoirTheme;
+        initializeIfNeeded();
+        return gCurrentTheme;
     }
 
-    void setWhiteWine (bool useWhiteWine)
+    void setCurrent (const WinepressThemeColors& colors, const juce::String& name)
     {
-        gUseWhiteWine = useWhiteWine;
+        initializeIfNeeded();
+        gCurrentTheme = colors;
+        if (name.isNotEmpty())
+            gCurrentThemeName = name;
     }
 
-    bool isWhiteWine()
+    juce::String getCurrentName()
     {
-        return gUseWhiteWine;
+        initializeIfNeeded();
+        return gCurrentThemeName;
+    }
+
+    bool isLightTheme()
+    {
+        return getCurrent().bgCanvas.getPerceivedBrightness() > 0.5f;
+    }
+
+    juce::StringArray getAvailableThemeNames()
+    {
+        initializeIfNeeded();
+        juce::StringArray names;
+        for (const auto& f : getThemesDirectory().findChildFiles (juce::File::findFiles, false, "*.xml"))
+            names.add (f.getFileNameWithoutExtension());
+        names.sort (true);
+        return names;
+    }
+
+    bool loadThemeByName (const juce::String& name)
+    {
+        const auto file = getThemesDirectory().getChildFile (name + ".xml");
+        WinepressThemeColors loaded;
+        juce::String loadedName;
+        if (file.existsAsFile() && loadThemeFromFile (file, loaded, loadedName))
+        {
+            gCurrentTheme = loaded;
+            gCurrentThemeName = loadedName;
+            persistActiveThemeName (loadedName);
+            return true;
+        }
+        return false;
+    }
+
+    bool importThemeFile (const juce::File& sourceFile, juce::String& importedName)
+    {
+        WinepressThemeColors importedColors;
+        if (! loadThemeFromFile (sourceFile, importedColors, importedName))
+            return false;
+
+        const auto safeName = juce::File::createLegalFileName (importedName.isNotEmpty()
+                                                               ? importedName
+                                                               : sourceFile.getFileNameWithoutExtension());
+        const auto destFile = getThemesDirectory().getChildFile (safeName + ".xml");
+        if (! saveThemeToFile (destFile, safeName, importedColors))
+            return false;
+
+        importedName = safeName;
+        gCurrentTheme = importedColors;
+        gCurrentThemeName = safeName;
+        persistActiveThemeName (safeName);
+        return true;
     }
 }
 
@@ -116,7 +284,7 @@ void WinepressLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, in
 
     juce::Path bgArc;
     bgArc.addCentredArc (centreX, centreY, radius, radius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
-    g.setColour (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.08f) : t.borderLine.brighter (0.25f));
+    g.setColour (WinepressThemes::isLightTheme() ? t.borderLine.darker (0.08f) : t.borderLine.brighter (0.25f));
     g.strokePath (bgArc, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     if (slider.isEnabled())
@@ -147,7 +315,7 @@ void WinepressLookAndFeel::drawComboBox (juce::Graphics& g, int width, int heigh
     g.fillRoundedRectangle (bounds, 4.5f);
 
     g.setColour (box.hasKeyboardFocus (true) ? t.accentPrimary
-                                             : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
+                                             : (WinepressThemes::isLightTheme() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
     g.drawRoundedRectangle (bounds, 4.5f, 1.0f);
 
     const float arrowX = width - 11.0f;
@@ -176,12 +344,12 @@ void WinepressLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButt
     auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
     const bool on = button.getToggleState();
 
-    g.setColour (on ? t.accentDeep.withAlpha (WinepressThemes::isWhiteWine() ? 0.24f : 0.42f) : t.bgCanvas);
+    g.setColour (on ? t.accentDeep.withAlpha (WinepressThemes::isLightTheme() ? 0.24f : 0.42f) : t.bgCanvas);
     g.fillRoundedRectangle (bounds, 4.5f);
 
     g.setColour (on ? t.accentPrimary
                     : (shouldDrawButtonAsHighlighted ? t.textMuted
-                                                     : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f))));
+                                                     : (WinepressThemes::isLightTheme() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f))));
     g.drawRoundedRectangle (bounds, 4.5f, on ? 1.2f : 1.0f);
 
     g.setColour (on ? t.textPrimary : t.textMuted);
@@ -197,15 +365,15 @@ void WinepressLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button
     auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
     const bool toggled = button.getToggleState();
 
-    const auto hoverBg = WinepressThemes::isWhiteWine() ? t.panelCard.darker (0.06f) : t.panelCard.brighter (0.14f);
-    const auto activeBg = t.accentDeep.withAlpha (WinepressThemes::isWhiteWine() ? 0.24f : 0.45f);
+    const auto hoverBg = WinepressThemes::isLightTheme() ? t.panelCard.darker (0.06f) : t.panelCard.brighter (0.14f);
+    const auto activeBg = t.accentDeep.withAlpha (WinepressThemes::isLightTheme() ? 0.24f : 0.45f);
 
     g.setColour ((shouldDrawButtonAsDown || toggled) ? activeBg
                                                      : (shouldDrawButtonAsHighlighted ? hoverBg : t.bgCanvas));
     g.fillRoundedRectangle (bounds, 5.0f);
 
     g.setColour ((shouldDrawButtonAsHighlighted || toggled) ? t.accentPrimary
-                                                            : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
+                                                            : (WinepressThemes::isLightTheme() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
     g.drawRoundedRectangle (bounds, 5.0f, 1.1f);
 }
 
@@ -324,7 +492,7 @@ void WinepressOscToggle::paintButton (juce::Graphics& g, bool shouldDrawButtonAs
     g.fillEllipse (dot);
     g.setColour (on ? t.accentPrimary
                     : (shouldDrawButtonAsHighlighted ? t.textMuted
-                                                     : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.12f) : t.borderLine.brighter (0.22f))));
+                                                     : (WinepressThemes::isLightTheme() ? t.borderLine.darker (0.12f) : t.borderLine.brighter (0.22f))));
     g.drawEllipse (dot, 1.3f);
 
     if (on)
@@ -521,6 +689,7 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
 
 WinepressAudioProcessorEditor::~WinepressAudioProcessorEditor()
 {
+    themeWindow.reset();
     stopTimer();
     setLookAndFeel (nullptr);
 }
@@ -570,13 +739,26 @@ void WinepressAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
         setMouseCursor (juce::MouseCursor::NormalCursor);
 }
 
+void WinepressAudioProcessorEditor::openThemeEditorWindow()
+{
+    if (themeWindow == nullptr)
+    {
+        themeWindow = std::make_unique<ThemeEditorWindow> (winepressLnf, [this]
+        {
+            applyThemeToAllControls();
+        });
+    }
+    else
+    {
+        themeWindow->setVisible (true);
+        themeWindow->toFront (true);
+    }
+}
+
 void WinepressAudioProcessorEditor::mouseUp (const juce::MouseEvent& event)
 {
     if (logoArea.contains (event.getPosition()))
-    {
-        WinepressThemes::setWhiteWine (! WinepressThemes::isWhiteWine());
-        applyThemeToAllControls();
-    }
+        openThemeEditorWindow();
 }
 
 void WinepressAudioProcessorEditor::toggleDrawer()
@@ -1121,7 +1303,7 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
         }
     }
 
-    g.setColour (t.accentSecondary.withAlpha (WinepressThemes::isWhiteWine() ? 0.65f : 0.55f));
+    g.setColour (t.accentSecondary.withAlpha (WinepressThemes::isLightTheme() ? 0.65f : 0.55f));
     g.strokePath (pathR, juce::PathStrokeType (1.5f));
 
     g.setColour (t.accentPrimary);

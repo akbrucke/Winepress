@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Winepress VERSION 1.0.0)
+project(Winepress VERSION 1.1.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ juce_add_binary_data(PluginAssets
 
 target_sources(Winepress PRIVATE
     PresetManager.h
+    ThemeManager.h
     SynthEngine.h
     Microtuning.h
     PluginProcessor.h

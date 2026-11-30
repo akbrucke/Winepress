@@ -1,30 +1,10 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "ThemeManager.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "BinaryData.h"
 #include <array>
-
-struct WinepressThemeColors
-{
-    juce::Colour bgCanvas;
-    juce::Colour panelCard;
-    juce::Colour drawerCard;
-    juce::Colour borderLine;
-    juce::Colour scopeGrid;
-    juce::Colour textPrimary;
-    juce::Colour textMuted;
-    juce::Colour accentDeep;
-    juce::Colour accentPrimary;
-    juce::Colour accentSecondary;
-};
-
-namespace WinepressThemes
-{
-    const WinepressThemeColors& getCurrent();
-    void setWhiteWine (bool useWhiteWine);
-    bool isWhiteWine();
-}
 
 class WinepressLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -116,9 +96,11 @@ private:
     WinepressAudioProcessor& audioProcessor;
     WinepressLookAndFeel winepressLnf;
 
-    // Header Logo
+    // Header Logo & Pop-up Theme Studio
     std::unique_ptr<juce::Drawable> logoSvg;
     juce::Colour currentLogoColour { juce::Colours::white };
+    std::unique_ptr<ThemeEditorWindow> themeWindow;
+    void openThemeEditorWindow();
 
     // Header Controls
     juce::TextButton prevPresetBtn { "<" };

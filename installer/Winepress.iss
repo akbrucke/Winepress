@@ -1,11 +1,11 @@
 [Setup]
 AppName=Winepress
-AppVersion=1.0.0
+AppVersion=1.1.0
 AppPublisher=Hanging Puppet Audio
 DefaultDirName={autopf64}\Hanging Puppet Audio\Winepress
 DefaultGroupName=Hanging Puppet Audio\Winepress
 OutputDir=..\installer_out
-OutputBaseFilename=Winepress-1.0.0-Windows-Setup
+OutputBaseFilename=Winepress-1.1.0-Windows-Setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2
