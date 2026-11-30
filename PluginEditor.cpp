@@ -320,7 +320,6 @@ void WinepressOscToggle::paintButton (juce::Graphics& g, bool shouldDrawButtonAs
     const float circleY = bounds.getCentreY() - circleD * 0.5f;
     juce::Rectangle<float> dot (circleX, circleY, circleD, circleD);
 
-    // Outer recessed bezel
     g.setColour (t.bgCanvas);
     g.fillEllipse (dot);
     g.setColour (on ? t.accentPrimary
@@ -328,7 +327,6 @@ void WinepressOscToggle::paintButton (juce::Graphics& g, bool shouldDrawButtonAs
                                                      : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.12f) : t.borderLine.brighter (0.22f))));
     g.drawEllipse (dot, 1.3f);
 
-    // Illuminated inner circular indicator
     if (on)
     {
         g.setColour (t.accentPrimary.withAlpha (0.28f));
@@ -337,7 +335,6 @@ void WinepressOscToggle::paintButton (juce::Graphics& g, bool shouldDrawButtonAs
         g.fillEllipse (dot.reduced (3.8f));
     }
 
-    // Label right next to circle
     auto textRect = bounds.withTrimmedLeft (circleD + 7.0f);
     g.setColour (on ? t.textPrimary : t.textMuted);
     g.setFont (WinepressLookAndFeel::getInterFont (10.5f, true));
@@ -354,6 +351,7 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
       osc1ShapeKnob (p.apvts, "osc1Shape",      "SHAPE",      "%",  WinepressKnob::AccentRole::Primary,   true),
       osc1BiasKnob  (p.apvts, "osc1Bias",       "GRID BIAS",  "%",  WinepressKnob::AccentRole::Secondary, false),
       osc1LevelKnob (p.apvts, "osc1Level",      "LEVEL",      "%",  WinepressKnob::AccentRole::Neutral,   false),
+      osc1DriveKnob (p.apvts, "osc1Drive",      "DRIVE",      "%",  WinepressKnob::AccentRole::Deep,      false),
       osc2ShapeKnob (p.apvts, "osc2Shape",      "SHAPE",      "%",  WinepressKnob::AccentRole::Primary,   true),
       osc2SemiKnob  (p.apvts, "osc2Semi",       "SEMI",       "st", WinepressKnob::AccentRole::Neutral,   false),
       osc2DetuneKnob(p.apvts, "osc2Detune",     "DETUNE",     "ct", WinepressKnob::AccentRole::Neutral,   false),
@@ -427,7 +425,7 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
     addAndMakeVisible (filterSlopeSelector);
 
     for (auto* k : { &acxKnob, &glideKnob, &masterKnob,
-                     &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob,
+                     &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob, &osc1DriveKnob,
                      &osc2ShapeKnob, &osc2SemiKnob, &osc2DetuneKnob, &osc2BiasKnob, &osc2LevelKnob, &subLevelKnob,
                      &cutoffKnob, &resKnob, &fltEnvKnob, &keyTrackKnob,
                      &ampAKnob, &ampDKnob, &ampSKnob, &ampRKnob,
@@ -530,7 +528,7 @@ void WinepressAudioProcessorEditor::applyThemeToAllControls()
     winepressLnf.applyCurrentTheme();
 
     for (auto* k : { &acxKnob, &glideKnob, &masterKnob,
-                     &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob,
+                     &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob, &osc1DriveKnob,
                      &osc2ShapeKnob, &osc2SemiKnob, &osc2DetuneKnob, &osc2BiasKnob, &osc2LevelKnob, &subLevelKnob,
                      &cutoffKnob, &resKnob, &fltEnvKnob, &keyTrackKnob,
                      &ampAKnob, &ampDKnob, &ampSKnob, &ampRKnob,
@@ -750,14 +748,17 @@ void WinepressAudioProcessorEditor::resized()
 
     layoutMatrixControls();
 
-    // Osc 1
+    // Osc 1 (2x2 grid: Shape, Grid Bias / Level, Drive)
     {
         auto b = osc1Area.reduced (10, 8);
         b.removeFromTop (18);
         auto r1 = b.removeFromTop (b.getHeight() / 2);
-        osc1ShapeKnob.setBounds (r1.removeFromLeft (r1.getWidth() / 2).reduced (4));
+        const int cw = r1.getWidth() / 2;
+        osc1ShapeKnob.setBounds (r1.removeFromLeft (cw).reduced (4));
         osc1BiasKnob.setBounds  (r1.reduced (4));
-        osc1LevelKnob.setBounds (b.withSizeKeepingCentre (r1.getWidth(), b.getHeight()).reduced (4));
+
+        osc1LevelKnob.setBounds (b.removeFromLeft (cw).reduced (4));
+        osc1DriveKnob.setBounds (b.reduced (4));
     }
 
     // Osc 2 + Sub

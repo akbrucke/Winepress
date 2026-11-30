@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMETERS>
+  <PARAM id="ampAttack" value="0.4200000166893005"/>
+  <PARAM id="ampDecay" value="1.200000047683716"/>
+  <PARAM id="ampRelease" value="1.350000023841858"/>
+  <PARAM id="ampSustain" value="84.0"/>
+  <PARAM id="compTolerance" value="88.0"/>
+  <PARAM id="filterCutoff" value="2650.0"/>
+  <PARAM id="filterEnvAmt" value="26.0"/>
+  <PARAM id="filterKeyTrack" value="60.0"/>
+  <PARAM id="filterRes" value="32.0"/>
+  <PARAM id="filterSlope" value="0.0"/>
+  <PARAM id="fltAttack" value="0.5199999809265137"/>
+  <PARAM id="fltDecay" value="1.400000095367432"/>
+  <PARAM id="fltRelease" value="1.450000047683716"/>
+  <PARAM id="fltSustain" value="44.0"/>
+  <PARAM id="glide" value="0.08500000834465027"/>
+  <PARAM id="lfo1Noise" value="68.0"/>
+  <PARAM id="lfo1Rate" value="3.799999952316284"/>
+  <PARAM id="lfo1Shape" value="66.0"/>
+  <PARAM id="lfo1Sync" value="0.0"/>
+  <PARAM id="lfo1SyncDiv" value="3.0"/>
+  <PARAM id="lfo2Noise" value="44.0"/>
+  <PARAM id="lfo2Rate" value="0.239999994635582"/>
+  <PARAM id="lfo2Shape" value="33.0"/>
+  <PARAM id="lfo2Sync" value="0.0"/>
+  <PARAM id="lfo2SyncDiv" value="3.0"/>
+  <PARAM id="masterGain" value="-2.0"/>
+  <PARAM id="mod1ADepth" value="7.5"/>
+  <PARAM id="mod1ADest" value="3.0"/>
+  <PARAM id="mod1ASlew" value="145.0"/>
+  <PARAM id="mod1BDepth" value="24.0"/>
+  <PARAM id="mod1BDest" value="4.0"/>
+  <PARAM id="mod1BSlew" value="180.0"/>
+  <PARAM id="mod2ADepth" value="30.0"/>
+  <PARAM id="mod2ADest" value="5.0"/>
+  <PARAM id="mod2ASlew" value="210.0"/>
+  <PARAM id="mod2BDepth" value="22.0"/>
+  <PARAM id="mod2BDest" value="8.0"/>
+  <PARAM id="mod2BSlew" value="240.0"/>
+  <PARAM id="osc1Bias" value="28.0"/>
+  <PARAM id="osc1Level" value="90.0"/>
+  <PARAM id="osc1On" value="1.0"/>
+  <PARAM id="osc1Shape" value="72.0"/>
+  <PARAM id="osc2Bias" value="-24.0"/>
+  <PARAM id="osc2Detune" value="15.0"/>
+  <PARAM id="osc2Level" value="88.0"/>
+  <PARAM id="osc2On" value="1.0"/>
+  <PARAM id="osc2Semi" value="12.0"/>
+  <PARAM id="osc2Shape" value="84.0"/>
+  <PARAM id="rectifierSag" value="84.0"/>
+  <PARAM id="subLevel" value="22.0"/>
+  <PARAM id="subOn" value="0.0"/>
+  <PARAM id="variac" value="77.0"/>
+  <PARAM id="voiceMode" value="1.0"/>
+  <PARAM id="voiceSpread" value="84.0"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <PARAM id="osc1Drive" value="40.0"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+</PARAMETERS>

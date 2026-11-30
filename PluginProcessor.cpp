@@ -28,7 +28,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "masterGain", 1 }, "Master",
-        juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, "dB"));
+        juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), -4.0f, "dB"));
 
     // Oscillator Enable Toggles
     params.push_back (std::make_unique<juce::AudioParameterBool> (
@@ -51,7 +51,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "osc1Level", 1 }, "Osc 1 Level",
-        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, "%"));
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 85.0f, "%"));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { "osc1Drive", 1 }, "Osc 1 Drive",
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, "%"));
 
     // Oscillator 2 + Sub
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
@@ -72,7 +76,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "osc2Level", 1 }, "Osc 2 Level",
-        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, "%"));
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 80.0f, "%"));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "subLevel", 1 }, "Sub Level",
@@ -232,6 +236,7 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     p.osc1Shape      = apvts.getRawParameterValue ("osc1Shape")->load() * 0.01f;
     p.osc1Bias       = apvts.getRawParameterValue ("osc1Bias")->load() * 0.01f;
     p.osc1Level      = apvts.getRawParameterValue ("osc1Level")->load() * 0.01f;
+    p.osc1Drive      = apvts.getRawParameterValue ("osc1Drive")->load() * 0.01f;
 
     p.osc2On         = apvts.getRawParameterValue ("osc2On")->load() > 0.5f;
     p.osc2Shape      = apvts.getRawParameterValue ("osc2Shape")->load() * 0.01f;

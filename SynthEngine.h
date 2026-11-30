@@ -51,6 +51,7 @@ namespace WinepressDSP
         float osc1Shape       = 0.5f;
         float osc1Bias        = 0.15f;
         float osc1Level       = 0.8f;
+        float osc1Drive       = 0.0f;
         bool  osc2On          = true;
         float osc2Shape       = 0.5f;
         float osc2Semi        = 0.0f;
@@ -440,8 +441,8 @@ namespace WinepressDSP
             const float bias1 = juce::jlimit (-1.0f, 1.0f, p.osc1Bias + tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc1Bias]);
             const float bias2 = juce::jlimit (-1.0f, 1.0f, p.osc2Bias - tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc2Bias]);
 
-            const float tube1 = p.osc1On ? shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom) : 0.0f;
-            const float tube2 = p.osc2On ? shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom) : 0.0f;
+            const float tube1 = p.osc1On ? shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom, p.osc1Drive) : 0.0f;
+            const float tube2 = p.osc2On ? shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom, 0.0f) : 0.0f;
 
             const float rawMix = (tube1 + tube2 + sub * p.subLevel * 0.65f) * 0.42f;
             const float millerHz = 11500.0f - starvation * 4800.0f;
@@ -537,19 +538,31 @@ namespace WinepressDSP
             }
         }
 
-        static float shapeTriode (float x, float bias, float railHeadroom)
+        static float shapeTriode (float x, float bias, float railHeadroom, float drive)
         {
-            const float gain = 1.15f / railHeadroom;
-            const float shifted = x * gain + bias * 0.55f;
-            const float pos = shifted / (1.0f + 0.55f * std::abs (shifted));
-            const float neg = std::tanh (shifted * 0.85f) / 0.85f;
-            const float raw = (shifted >= 0.0f) ? pos : neg;
+            const float d = juce::jlimit (0.0f, 1.0f, drive);
+            // Smooth curve from 1.15x clean triode up to ~9.5x cranked preamp stage
+            const float gain = (1.15f + d * d * 5.35f + d * 3.0f) / railHeadroom;
 
-            const float bShift = bias * 0.55f;
-            const float bOff = (bShift >= 0.0f)
-                             ? (bShift / (1.0f + 0.55f * std::abs (bShift)))
-                             : (std::tanh (bShift * 0.85f) / 0.85f);
-            return (raw - bOff) * railHeadroom;
+            // Grid conduction coupling: higher drive pushes the bias point harder into asymmetry
+            const float effectiveBias = juce::jlimit (-1.5f, 1.5f, bias * (1.0f + d * 0.85f));
+            const float bShift = effectiveBias * 0.55f;
+
+            // Stage 1: Asymmetric triode saturation
+            auto evalTriode = [] (float s) -> float
+            {
+                return (s >= 0.0f) ? (s / (1.0f + 0.55f * std::abs (s)))
+                                   : (std::tanh (s * 0.85f) / 0.85f);
+            };
+
+            const float stage1 = evalTriode (x * gain + bShift) - evalTriode (bShift);
+
+            // Stage 2: Secondary grid/diode clipping + RMS make-up punch as drive engages
+            const float clipGain = 1.0f + d * 1.45f;
+            const float clipped  = std::tanh (stage1 * clipGain) / std::tanh (clipGain);
+            const float makeup   = 1.0f + d * 0.42f; // ~+3 dB RMS lift into the ZDF filter
+
+            return clipped * railHeadroom * makeup;
         }
     };
 

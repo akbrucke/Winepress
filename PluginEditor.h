@@ -130,7 +130,7 @@ private:
     bool isDrawerOpen = false;
     bool isMatrixView = false;
 
-    // Oscillator Enable Toggles (Top-Right Sub-Card)
+    // Oscillator Enable Toggles (Bottom-Right Top Sub-Card)
     WinepressOscToggle osc1Toggle { "1" };
     WinepressOscToggle osc2Toggle { "2" };
     WinepressOscToggle subToggle  { "SUB" };
@@ -147,6 +147,7 @@ private:
     WinepressKnob osc1ShapeKnob;
     WinepressKnob osc1BiasKnob;
     WinepressKnob osc1LevelKnob;
+    WinepressKnob osc1DriveKnob;
 
     // Oscillator 2 + Sub
     WinepressKnob osc2ShapeKnob;
