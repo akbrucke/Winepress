@@ -40,6 +40,7 @@ The B+ Power section and expandable MORE calibration drawer govern the global el
 Clicking MATRIX in the top header flips the center display from the dual-trace oscilloscope to two ACX-coupled noisy LFOs, feeding four independent modulation routing nodes.  
 
 ## Screenshots
+Winepress also has a "White Wine" light mode theme that you can toggle by clicking the logo.  
 
 <img width="982" height="640" alt="Winepress" src="https://github.com/user-attachments/assets/47746293-8940-4b79-b00f-3faaffba793f" />  
 <img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/81f6ceb2-d9b4-4775-8e22-083018d108d4" />  
