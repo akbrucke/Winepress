@@ -39,6 +39,10 @@ The B+ Power section and expandable MORE calibration drawer govern the global el
 
 Clicking MATRIX in the top header flips the center display from the dual-trace oscilloscope to two ACX-coupled noisy LFOs, feeding four independent modulation routing nodes.  
 
+## Microtuning Support
+
+Winepress includes native microtuning support via direct Scala (.scl and .kbm) file loading and real-time ODDSound MTS-ESP client integration. Accessible from the expandable calibration drawer, you can import custom scale definitions and keyboard mappings—complete with unmapped-key filtering and XML preset state saving—or toggle MTS-ESP to lock automatically onto a session-wide tuning master. Every active voice continuously tracks tuning updates per sample, allowing smooth, real-time pitch morphing across sustained chords without retriggering envelopes or losing Winepress's per-voice analog tolerance and voltage-starved pitch drift.  
+
 ## Screenshots
 Winepress also has a "White Wine" light mode theme that you can toggle by clicking the logo.  
 
