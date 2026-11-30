@@ -508,6 +508,8 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
         addChildComponent (trim);
     }
 
+    logoSvg = juce::Drawable::createFromImageData (BinaryData::WinepressLogo_svg,
+                                               BinaryData::WinepressLogo_svgSize);
     applyThemeToAllControls();
 
     setResizable (true, true);
@@ -907,11 +909,35 @@ void WinepressAudioProcessorEditor::paint (juce::Graphics& g)
     auto header = getLocalBounds().reduced (14).removeFromTop (30);
     header.removeFromLeft (4);
 
-    // Clickable Logo Region (Pinot Noir <-> White Wine theme switch)
-    g.setColour (t.accentPrimary);
-    g.setFont (WinepressLookAndFeel::getGaramondFont (26.0f, false));
-    g.drawText ("Winepress", header.removeFromLeft (118), juce::Justification::centredLeft);
+    // Clickable SVG Wordmark (Pinot Noir <-> White Wine theme switch)
+    int logoWidth = 122;
+    if (logoSvg != nullptr)
+    {
+        if (currentLogoColour != t.accentPrimary)
+        {
+            logoSvg->replaceColour (currentLogoColour, t.accentPrimary);
+            currentLogoColour = t.accentPrimary;
+        }
 
+        const auto nativeBounds = logoSvg->getDrawableBounds();
+        const float targetH = 24.0f;
+        const float aspect  = (nativeBounds.getHeight() > 0.0f)
+                            ? (nativeBounds.getWidth() / nativeBounds.getHeight())
+                            : 4.5f;
+        logoWidth = juce::roundToInt (targetH * aspect);
+
+        auto drawRect = header.removeFromLeft (logoWidth).toFloat().withSizeKeepingCentre (static_cast<float> (logoWidth), targetH);
+        logoSvg->drawWithin (g, drawRect, juce::RectanglePlacement::centred, 1.0f);
+        logoArea = drawRect.toNearestInt().expanded (4, 3);
+    }
+    else
+    {
+        g.setColour (t.accentPrimary);
+        g.setFont (WinepressLookAndFeel::getGaramondFont (26.0f, false));
+        g.drawText ("Winepress", header.removeFromLeft (118), juce::Justification::centredLeft);
+    }
+
+    header.removeFromLeft (10);
     auto subtitleArea = header.withTrimmedRight (535);
     if (subtitleArea.getWidth() > 40)
     {

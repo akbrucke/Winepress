@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Winepress VERSION 0.9.0)
+project(Winepress VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,12 +27,14 @@ juce_add_plugin(Winepress
     PLUGIN_CODE Wnpr
     FORMATS VST3
     PRODUCT_NAME "Winepress"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/WinepressIcon.png"
 )
 
 juce_add_binary_data(PluginAssets
     SOURCES
         Resources/EBGaramond.ttf
         Resources/Inter.ttf
+        Resources/WinepressLogo.svg
 )
 
 target_sources(Winepress PRIVATE

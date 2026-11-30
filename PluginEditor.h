@@ -116,6 +116,10 @@ private:
     WinepressAudioProcessor& audioProcessor;
     WinepressLookAndFeel winepressLnf;
 
+    // Header Logo
+    std::unique_ptr<juce::Drawable> logoSvg;
+    juce::Colour currentLogoColour { juce::Colours::white };
+
     // Header Controls
     juce::TextButton prevPresetBtn { "<" };
     juce::ComboBox   presetSelector;
