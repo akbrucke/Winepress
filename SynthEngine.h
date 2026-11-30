@@ -371,7 +371,7 @@ namespace WinepressDSP
 
         float renderSample (const GlobalParams& p, const ModBusValues& mod,
                             const WinepressTuning::MicrotuningEngine& tuning,
-                            float bPlusNorm, float rippleVolts)
+                            float pitchBendSemis, float bPlusNorm, float rippleVolts)
         {
             if (! ampEnv.isActive())
                 return 0.0f;
@@ -403,7 +403,8 @@ namespace WinepressDSP
             const float modOsc1Semis = mod.vals[DestOsc1Pitch] * 12.0f + modAllSemis;
             const float modOsc2Semis = mod.vals[DestOsc2Pitch] * 12.0f + modAllSemis;
 
-            const float baseNote   = currentMidi + (tol.pitchCents * tolNorm + thermalCents + railDroopCents + rippleCents) * 0.01f;
+            const float baseNote   = currentMidi + pitchBendSemis
+                                   + (tol.pitchCents * tolNorm + thermalCents + railDroopCents + rippleCents) * 0.01f;
             const float totalNote1 = baseNote + modOsc1Semis;
             const float totalNote2 = baseNote + p.osc2Semi + (p.osc2Detune * 0.01f) + modOsc2Semis;
 
@@ -567,6 +568,8 @@ namespace WinepressDSP
             sampleRate = sr;
             bPlusRail = 1.0f;
             mainsPhase = 0.0f;
+            pitchBendTarget = 0.0f;
+            pitchBendSmoothed = 0.0f;
             xfmrMemL = xfmrMemR = 0.0f;
             outDcInL = outDcOutL = outDcInR = outDcOutR = 0.0f;
             nodeSlewStates.fill (0.0f);
@@ -639,8 +642,17 @@ namespace WinepressDSP
                     }
                 }
             }
+            else if (msg.isPitchWheel())
+            {
+                const int wheelPos = msg.getPitchWheelValue(); // 0..16383, center = 8192
+                const float norm = (wheelPos >= 8192)
+                                 ? static_cast<float> (wheelPos - 8192) / 8191.0f
+                                 : static_cast<float> (wheelPos - 8192) / 8192.0f;
+                pitchBendTarget = juce::jlimit (-1.0f, 1.0f, norm) * 2.0f; // +/- 2 semitones
+            }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {
+                pitchBendTarget = 0.0f;
                 for (auto& v : voices)
                     v.reset();
             }
@@ -695,6 +707,9 @@ namespace WinepressDSP
 
             const float effectiveSpread = juce::jlimit (0.0f, 100.0f, p.spreadPct + modBus.vals[DestSpread] * 100.0f);
 
+            const float bendCoeff = 1.0f - std::exp (-1.0f / (0.004f * static_cast<float> (sampleRate)));
+            pitchBendSmoothed += bendCoeff * (pitchBendTarget - pitchBendSmoothed);
+
             float sumL = 0.0f;
             float sumR = 0.0f;
             float totalCurrentDraw = 0.0f;
@@ -705,7 +720,7 @@ namespace WinepressDSP
                 if (! v.isActive())
                     continue;
 
-                const float mono = v.renderSample (p, modBus, tuning, bPlusRail, rippleVolts);
+                const float mono = v.renderSample (p, modBus, tuning, pitchBendSmoothed, bPlusRail, rippleVolts);
                 totalCurrentDraw += std::abs (mono);
 
                 const float pan = computeVoicePan (i, activeLimit, effectiveSpread);
@@ -744,6 +759,8 @@ namespace WinepressDSP
         double sampleRate = 48000.0;
         float bPlusRail = 1.0f;
         float mainsPhase = 0.0f;
+        float pitchBendTarget = 0.0f;
+        float pitchBendSmoothed = 0.0f;
         float xfmrMemL = 0.0f, xfmrMemR = 0.0f;
         float outDcInL = 0.0f, outDcOutL = 0.0f;
         float outDcInR = 0.0f, outDcOutR = 0.0f;
