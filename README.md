@@ -31,7 +31,7 @@ The filter section implements a Topology-Preserving Transform (ZDF/TPT) 4-pole l
 
 ## B+ Power Supply, AC-X & Calibration Drawer
 
-The B+ Power section and expandable MORE calibration drawer govern the global electrical behavior and voice distribution of the synthesizer.  
+The B+ Power section and expandable MORE calibration drawer govern the global electrical behavior and voice distribution of the synthesizer. Every voice draws current from a shared, sag-reactive B+ high-voltage rail governed by the AC-X variable voltage control. Lowering the AC-X supply introduces organic thermal pitch drift, 120 Hz full-wave rectifier ripple, slower capacitor charge curves, and earlier tube saturation across the entire synthesizer.  
 
 * **Voice Spread:** Fans alternating voices across the stereo field up to 80%, transitioning into hard left/right dual-channel panning from 80% to 100%.  
 
