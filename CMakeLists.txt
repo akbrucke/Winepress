@@ -38,6 +38,7 @@ juce_add_binary_data(PluginAssets
 target_sources(Winepress PRIVATE
     PresetManager.h
     SynthEngine.h
+    Microtuning.h
     PluginProcessor.h
     PluginProcessor.cpp
     PluginEditor.h

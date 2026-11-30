@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
+#include "Microtuning.h"
 #include <array>
 #include <cmath>
 #include <random>
@@ -30,16 +31,16 @@ namespace WinepressDSP
     {
         bool  sync     = false;
         float rateHz   = 1.2f;
-        int   syncIdx  = 3;     // 0=1/1, 1=1/2, 2=1/4D, 3=1/4, 4=1/8D, 5=1/8, 6=1/8T, 7=1/16
-        float shape    = 0.33f; // 0=Tri, 0.33=Sine, 0.66=Saw, 1.0=Square/S&H
-        float noisePct = 20.0f; // 0..100%
+        int   syncIdx  = 3;
+        float shape    = 0.33f;
+        float noisePct = 20.0f;
     };
 
     struct ModNodeParams
     {
         int   dest   = DestOff;
-        float depth  = 0.0f;  // -1.0 .. +1.0
-        float slewMs = 15.0f; // 0 .. 500 ms
+        float depth  = 0.0f;
+        float slewMs = 15.0f;
     };
 
     struct GlobalParams
@@ -79,7 +80,6 @@ namespace WinepressDSP
         void clear() { vals.fill (0.0f); }
     };
 
-    // Variac-Coupled Noisy Analog LFO
     class DirtyLFO
     {
     public:
@@ -101,7 +101,6 @@ namespace WinepressDSP
             float freq = lp.rateHz;
             if (lp.sync)
             {
-                // Beat multipliers: 1/1(4), 1/2(2), 1/4D(1.5), 1/4(1), 1/8D(0.75), 1/8(0.5), 1/8T(1/3), 1/16(0.25)
                 constexpr float beats[8] = { 4.0f, 2.0f, 1.5f, 1.0f, 0.75f, 0.5f, 0.3333333f, 0.25f };
                 const int idx = juce::jlimit (0, 7, lp.syncIdx);
                 const float bps = static_cast<float> (std::max (20.0, hostBpm)) / 60.0f;
@@ -116,7 +115,6 @@ namespace WinepressDSP
                 shValue = dist (rng);
             }
 
-            // Continuous morph: 0.0 = Triangle, 0.333 = Sine, 0.666 = Ramp Saw, 1.0 = Square/S&H blend
             float cleanWave = 0.0f;
             if (lp.shape <= 0.3333f)
             {
@@ -140,7 +138,6 @@ namespace WinepressDSP
                 cleanWave = saw * (1.0f - b) + sqSh * b;
             }
 
-            // Band-limited pink/thermal noise + power supply ripple scaling with Variac starvation
             const float white = dist (rng);
             pinkState = 0.965f * pinkState + 0.035f * white;
 
@@ -160,7 +157,6 @@ namespace WinepressDSP
         std::uniform_real_distribution<float> dist { -1.0f, 1.0f };
     };
 
-    // RC / Capacitor Envelope with voltage-starved slew inertia
     class AnalogADSR
     {
     public:
@@ -251,7 +247,6 @@ namespace WinepressDSP
         float slewState = 0.0f;
     };
 
-    // ZDF / Topology-Preserving Transform 4-Pole Ladder Filter
     class TPTLadderFilter
     {
     public:
@@ -346,14 +341,16 @@ namespace WinepressDSP
             fltEnv.reset();
             filter.reset();
             activeNote = -1;
+            activeChannel = 0;
             velocity = 0.0f;
         }
 
-        void noteOn (int midiNote, float vel, bool instantPitch)
+        void noteOn (int midiNote, int midiChan, float mappedPitch, float vel, bool instantPitch)
         {
-            activeNote = midiNote;
-            velocity   = vel;
-            targetMidi = static_cast<float> (midiNote);
+            activeNote    = midiNote;
+            activeChannel = midiChan;
+            velocity      = vel;
+            targetMidi    = mappedPitch;
             if (instantPitch || currentMidi <= 0.0f)
                 currentMidi = targetMidi;
 
@@ -372,12 +369,18 @@ namespace WinepressDSP
         int  getNote() const noexcept  { return activeNote; }
         uint64_t getAge() const noexcept { return ageCounter; }
 
-        float renderSample (const GlobalParams& p, const ModBusValues& mod, float bPlusNorm, float rippleVolts)
+        float renderSample (const GlobalParams& p, const ModBusValues& mod,
+                            const WinepressTuning::MicrotuningEngine& tuning,
+                            float bPlusNorm, float rippleVolts)
         {
             if (! ampEnv.isActive())
                 return 0.0f;
 
             ++ageCounter;
+
+            // Continuously track microtuning / MTS-ESP pitch updates
+            if (activeNote >= 0)
+                targetMidi = tuning.getMappedMidiNote (activeNote, activeChannel);
 
             const float tolNorm = p.tolerancePct * 0.01f;
             const float capScale = 1.0f + tol.capTimeScale * tolNorm;
@@ -396,7 +399,6 @@ namespace WinepressDSP
             const float glideCoeff   = 1.0f - std::exp (-1.0f / (glideSec * static_cast<float> (sampleRate)));
             currentMidi += glideCoeff * (targetMidi - currentMidi);
 
-            // Pitch modulation from matrix (+/- 12 semitones max)
             const float modAllSemis  = mod.vals[DestAllPitch]  * 12.0f;
             const float modOsc1Semis = mod.vals[DestOsc1Pitch] * 12.0f + modAllSemis;
             const float modOsc2Semis = mod.vals[DestOsc2Pitch] * 12.0f + modAllSemis;
@@ -436,18 +438,15 @@ namespace WinepressDSP
             const float tube1 = shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom);
             const float tube2 = shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom);
 
-            // Pre-filter triode Miller capacitance roll-off
             const float rawMix = (tube1 + tube2 + sub * p.subLevel * 0.65f) * 0.42f;
             const float millerHz = 11500.0f - starvation * 4800.0f;
             const float millerCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * millerHz / static_cast<float> (sampleRate));
             millerLpState += millerCoeff * (rawMix - millerLpState);
             const float oscMix = millerLpState;
 
-            // Envelopes
             const float aEnv = ampEnv.process (p.ampA, p.ampD, p.ampS, p.ampR, capScale, bPlusNorm, starvation);
             const float fEnv = fltEnv.process (p.fltA, p.fltD, p.fltS, p.fltR, capScale, bPlusNorm, starvation);
 
-            // Filter Cutoff & Resonance with Matrix Modulation
             const float keyOffsetSemis = (currentMidi - 60.0f) * p.filterKeyTrack;
             const float envSemis       = fEnv * p.filterEnvAmt * 48.0f;
             const float modCutoffSemis = mod.vals[DestFilterCutoff] * 48.0f;
@@ -461,11 +460,9 @@ namespace WinepressDSP
             const float filtered = filter.process (oscMix, modCutoff, modRes, p.filter24dB,
                                                    1.0f + (1.0f - railHeadroom) * 1.5f);
 
-            // VCA + Tremolo Modulation
             const float ampMod = juce::jlimit (0.0f, 1.5f, 1.0f + mod.vals[DestAmpLevel] * 0.85f);
             const float vcaOut = filtered * aEnv * ampMod * (0.35f + 0.65f * velocity) * railHeadroom;
 
-            // Post-VCA coupling roll-off
             const float outLpHz = 14500.0f - starvation * 3500.0f;
             const float outLpCoeff = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * outLpHz / static_cast<float> (sampleRate));
             outputLpState += outLpCoeff * (vcaOut - outputLpState);
@@ -484,6 +481,7 @@ namespace WinepressDSP
         Tolerances tol;
 
         int activeNote = -1;
+        int activeChannel = 0;
         float velocity = 0.0f;
         float currentMidi = -1.0f;
         float targetMidi  = 60.0f;
@@ -578,11 +576,18 @@ namespace WinepressDSP
                 v.prepare (sr);
         }
 
-        void handleMidiMessage (const juce::MidiMessage& msg, int voiceLimit, float glideTime)
+        void handleMidiMessage (const juce::MidiMessage& msg,
+                                const WinepressTuning::MicrotuningEngine& tuning,
+                                int voiceLimit, float glideTime)
         {
             if (msg.isNoteOn())
             {
                 const int note = msg.getNoteNumber();
+                const int chan = juce::jlimit (0, 15, msg.getChannel() - 1);
+                if (tuning.isNoteFiltered (note, chan))
+                    return;
+
+                const float mappedPitch = tuning.getMappedMidiNote (note, chan);
                 const float vel = msg.getFloatVelocity();
                 const bool anyHeld = countActiveVoices (voiceLimit) > 0;
 
@@ -591,7 +596,7 @@ namespace WinepressDSP
                     if (voices[static_cast<size_t> (i)].isActive()
                         && voices[static_cast<size_t> (i)].getNote() == note)
                     {
-                        voices[static_cast<size_t> (i)].noteOn (note, vel, glideTime <= 0.002f);
+                        voices[static_cast<size_t> (i)].noteOn (note, chan, mappedPitch, vel, glideTime <= 0.002f);
                         return;
                     }
                 }
@@ -620,7 +625,7 @@ namespace WinepressDSP
                     }
                 }
 
-                voices[static_cast<size_t> (chosen)].noteOn (note, vel, ! anyHeld || glideTime <= 0.002f);
+                voices[static_cast<size_t> (chosen)].noteOn (note, chan, mappedPitch, vel, ! anyHeld || glideTime <= 0.002f);
             }
             else if (msg.isNoteOff())
             {
@@ -641,14 +646,15 @@ namespace WinepressDSP
             }
         }
 
-        void renderSample (const GlobalParams& p, float& outL, float& outR)
+        void renderSample (const GlobalParams& p,
+                           const WinepressTuning::MicrotuningEngine& tuning,
+                           float& outL, float& outR)
         {
             const int activeLimit = juce::jlimit (1, kMaxVoices, p.voiceLimit);
             const float variacNorm = juce::jlimit (0.5f, 1.0f, p.variacVolts / 120.0f);
             const float starvation = juce::jlimit (0.0f, 1.0f, (120.0f - p.variacVolts) / 55.0f);
             const float sagAmt     = p.rectifierSagPct * 0.01f;
 
-            // 60 Hz AC Mains -> 120 Hz Full-Wave Rectifier Ripple
             mainsPhase += 60.0f / static_cast<float> (sampleRate);
             if (mainsPhase >= 1.0f)
                 mainsPhase -= 1.0f;
@@ -659,7 +665,6 @@ namespace WinepressDSP
             const float rippleDepth   = (0.0008f + starvation * 0.0085f + railDroopAmt * 0.012f) * (0.25f + 0.75f * sagAmt);
             const float rippleVolts   = rawRipple * rippleDepth;
 
-            // Process Dirty LFO 1 & LFO 2 + 4 CV-Slew Routing Nodes
             const float lfoOut[2] = {
                 lfos[0].process (p.lfos[0], p.hostBpm, starvation, rippleVolts),
                 lfos[1].process (p.lfos[1], p.hostBpm, starvation, rippleVolts)
@@ -671,9 +676,8 @@ namespace WinepressDSP
             for (int n = 0; n < 4; ++n)
             {
                 const auto& node = p.modNodes[static_cast<size_t> (n)];
-                const float src  = lfoOut[n / 2]; // Nodes 0,1 = LFO 1; Nodes 2,3 = LFO 2
+                const float src  = lfoOut[n / 2];
 
-                // Dedicated per-node CV Slew (RC lag filter)
                 if (node.slewMs <= 0.1f)
                 {
                     nodeSlewStates[static_cast<size_t> (n)] = src;
@@ -701,7 +705,7 @@ namespace WinepressDSP
                 if (! v.isActive())
                     continue;
 
-                const float mono = v.renderSample (p, modBus, bPlusRail, rippleVolts);
+                const float mono = v.renderSample (p, modBus, tuning, bPlusRail, rippleVolts);
                 totalCurrentDraw += std::abs (mono);
 
                 const float pan = computeVoicePan (i, activeLimit, effectiveSpread);
@@ -710,7 +714,6 @@ namespace WinepressDSP
                 sumR += mono * std::sin (angle);
             }
 
-            // 5U4GB Vacuum Tube Rectifier Power Supply B+ Sag & Recovery
             const float targetRail = variacNorm * (1.0f - juce::jlimit (0.0f, 0.36f, totalCurrentDraw * 0.085f * sagAmt));
 
             const bool drooping = (targetRail < bPlusRail);
@@ -718,7 +721,7 @@ namespace WinepressDSP
             const float coeff   = 1.0f - std::exp (-1.0f / (timeSec * static_cast<float> (sampleRate)));
             bPlusRail += coeff * (targetRail - bPlusRail);
 
-            const float masterGain        = juce::Decibels::decibelsToGain (p.masterGainDb) * 2.0f; // +6 dB overall output boost
+            const float masterGain        = juce::Decibels::decibelsToGain (p.masterGainDb) * 2.0f;
             const float voiceHeadroomComp = (activeLimit > 8) ? 0.34f : 0.42f;
             const float railCeiling       = juce::jlimit (0.48f, 1.0f, bPlusRail);
 

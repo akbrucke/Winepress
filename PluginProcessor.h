@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "PresetManager.h"
 #include "SynthEngine.h"
+#include "Microtuning.h"
 #include <array>
 #include <atomic>
 
@@ -16,6 +17,7 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState apvts;
     PresetManager presetManager { apvts };
+    WinepressTuning::MicrotuningEngine microtuning;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;

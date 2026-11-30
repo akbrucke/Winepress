@@ -286,7 +286,7 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         while (currentSample < msgSample)
         {
             float sL = 0.0f, sR = 0.0f;
-            synthEngine.renderSample (p, sL, sR);
+            synthEngine.renderSample (p, microtuning, sL, sR);
             outL[currentSample] = sL;
             outR[currentSample] = sR;
 
@@ -300,13 +300,13 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
             }
             ++currentSample;
         }
-        synthEngine.handleMidiMessage (metadata.getMessage(), p.voiceLimit, p.glideTime);
+        synthEngine.handleMidiMessage (metadata.getMessage(), microtuning, p.voiceLimit, p.glideTime);
     }
 
     while (currentSample < numSamples)
     {
         float sL = 0.0f, sR = 0.0f;
-        synthEngine.renderSample (p, sL, sR);
+        synthEngine.renderSample (p, microtuning, sL, sR);
         outL[currentSample] = sL;
         outR[currentSample] = sR;
 
@@ -336,6 +336,7 @@ void WinepressAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
+    microtuning.saveToXml (*xml);
     copyXmlToBinary (*xml, destData);
 }
 
@@ -343,7 +344,10 @@ void WinepressAudioProcessor::setStateInformation (const void* data, int sizeInB
 {
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
     if (xmlState != nullptr && xmlState->hasTagName (apvts.state.getType()))
+    {
         apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
+        microtuning.loadFromXml (*xmlState);
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -5,10 +5,33 @@
 #include "BinaryData.h"
 #include <array>
 
+struct WinepressThemeColors
+{
+    juce::Colour bgCanvas;
+    juce::Colour panelCard;
+    juce::Colour drawerCard;
+    juce::Colour borderLine;
+    juce::Colour scopeGrid;
+    juce::Colour textPrimary;
+    juce::Colour textMuted;
+    juce::Colour accentDeep;
+    juce::Colour accentPrimary;
+    juce::Colour accentSecondary;
+};
+
+namespace WinepressThemes
+{
+    const WinepressThemeColors& getCurrent();
+    void setWhiteWine (bool useWhiteWine);
+    bool isWhiteWine();
+}
+
 class WinepressLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     WinepressLookAndFeel();
+
+    void applyCurrentTheme();
 
     static juce::Font getGaramondFont (float height, bool isBold = false);
     static juce::Font getInterFont (float height, bool isBold = false);
@@ -37,14 +60,23 @@ public:
 class WinepressKnob : public juce::Component
 {
 public:
+    enum class AccentRole
+    {
+        Primary,
+        Secondary,
+        Deep,
+        Neutral
+    };
+
     WinepressKnob (juce::AudioProcessorValueTreeState& apvts,
                    const juce::String& paramID,
                    const juce::String& labelText,
                    const juce::String& unitText,
-                   juce::Colour accentColour,
+                   AccentRole accentRole,
                    bool isPrimary = false,
                    bool compactMode = false);
 
+    void refreshThemeColors();
     void resized() override;
     void paint (juce::Graphics& g) override;
 
@@ -52,7 +84,7 @@ private:
     juce::Slider slider;
     juce::Label nameLabel;
     juce::Label valueLabel;
-    juce::Colour accent;
+    AccentRole role;
     juce::String unit;
     bool primary;
     bool compact;
@@ -70,6 +102,8 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseMove (const juce::MouseEvent& event) override;
+    void mouseUp (const juce::MouseEvent& event) override;
 
 private:
     WinepressAudioProcessor& audioProcessor;
@@ -119,10 +153,19 @@ private:
     WinepressKnob ampAKnob, ampDKnob, ampSKnob, ampRKnob;
     WinepressKnob fltAKnob, fltDKnob, fltSKnob, fltRKnob;
 
-    // Bottom Calibration Drawer
+    // Bottom Calibration Drawer Trimmers & Microtuning
     WinepressKnob spreadKnob;
     WinepressKnob toleranceKnob;
     WinepressKnob sagKnob;
+
+    juce::TextButton   loadSclBtn     { "LOAD .SCL" };
+    juce::TextButton   loadKbmBtn     { "LOAD .KBM" };
+    juce::ToggleButton mtsToggleBtn   { "MTS-ESP" };
+    juce::TextButton   resetTuningBtn { "12-TET" };
+    std::unique_ptr<juce::FileChooser> tuningChooser;
+    juce::Rectangle<int> tuningBoxArea;
+
+    void openTuningFileChooser (bool isKbm);
 
     // Morphed Center Card: LFO 1 & LFO 2 + 4 CV-Slew Routing Nodes
     struct LfoUiGroup
@@ -147,6 +190,7 @@ private:
     std::array<NodeUiGroup, 4> nodeGroups;
 
     // Layout Regions
+    juce::Rectangle<int> logoArea;
     juce::Rectangle<int> osc1Area;
     juce::Rectangle<int> osc2Area;
     juce::Rectangle<int> centerCardArea;
@@ -161,6 +205,7 @@ private:
     void refreshPresetSelector();
     void promptSavePreset();
     void toggleDrawer();
+    void applyThemeToAllControls();
     void updateMatrixVisibility();
     void layoutMatrixControls();
     void drawCardFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title);

@@ -1,18 +1,50 @@
 #include "PluginEditor.h"
 #include <cmath>
 
-namespace WinepressPalette
+namespace WinepressThemes
 {
-    const juce::Colour bgBottleBlack  = juce::Colour::fromString ("FF0C090A");
-    const juce::Colour panelPinot     = juce::Colour::fromString ("FF190E12");
-    const juce::Colour drawerPinot    = juce::Colour::fromString ("FF211117");
-    const juce::Colour borderBurgundy = juce::Colour::fromString ("FF3B1D27");
-    const juce::Colour gridGrape      = juce::Colour::fromString ("FF2B151D");
-    const juce::Colour silverBright   = juce::Colour::fromString ("FFE2E5EA");
-    const juce::Colour silverMuted    = juce::Colour::fromString ("FF989CA6");
-    const juce::Colour pinotCrimson   = juce::Colour::fromString ("FF9E1B3B");
-    const juce::Colour grapeRuby      = juce::Colour::fromString ("FFD43D63");
-    const juce::Colour filamentAmber  = juce::Colour::fromString ("FFE59A4C");
+    static const WinepressThemeColors kPinotNoirTheme {
+        /* bgCanvas        */ juce::Colour::fromString ("FF0C090A"),
+        /* panelCard       */ juce::Colour::fromString ("FF190E12"),
+        /* drawerCard      */ juce::Colour::fromString ("FF211117"),
+        /* borderLine      */ juce::Colour::fromString ("FF3B1D27"),
+        /* scopeGrid       */ juce::Colour::fromString ("FF2B151D"),
+        /* textPrimary     */ juce::Colour::fromString ("FFE2E5EA"),
+        /* textMuted       */ juce::Colour::fromString ("FF989CA6"),
+        /* accentDeep      */ juce::Colour::fromString ("FF9E1B3B"),
+        /* accentPrimary   */ juce::Colour::fromString ("FFD43D63"),
+        /* accentSecondary */ juce::Colour::fromString ("FFE59A4C")
+    };
+
+    static const WinepressThemeColors kWhiteWineTheme {
+        /* bgCanvas        */ juce::Colour::fromString ("FFF3EFE6"), // Warm Sauvignon Vellum
+        /* panelCard       */ juce::Colour::fromString ("FFE8E2D4"), // Aged Parchment Card
+        /* drawerCard      */ juce::Colour::fromString ("FFDFD8C7"), // Cellar Oak Drawer
+        /* borderLine      */ juce::Colour::fromString ("FFBFC3B0"), // Sage Vine Border
+        /* scopeGrid       */ juce::Colour::fromString ("FFD5D8C7"), // Pale Grape Grid
+        /* textPrimary     */ juce::Colour::fromString ("FF1E241C"), // Deep Vineyard Slate
+        /* textMuted       */ juce::Colour::fromString ("FF5C6558"), // Muted Olive Slate
+        /* accentDeep      */ juce::Colour::fromString ("FF386628"), // Deep Vine Leaf
+        /* accentPrimary   */ juce::Colour::fromString ("FF4E8537"), // Green Grape / Verjus
+        /* accentSecondary */ juce::Colour::fromString ("FFB87A24")  // Warm Chardonnay Gold
+    };
+
+    static bool gUseWhiteWine = false;
+
+    const WinepressThemeColors& getCurrent()
+    {
+        return gUseWhiteWine ? kWhiteWineTheme : kPinotNoirTheme;
+    }
+
+    void setWhiteWine (bool useWhiteWine)
+    {
+        gUseWhiteWine = useWhiteWine;
+    }
+
+    bool isWhiteWine()
+    {
+        return gUseWhiteWine;
+    }
 }
 
 juce::Font WinepressLookAndFeel::getGaramondFont (float height, bool isBold)
@@ -41,21 +73,32 @@ juce::Font WinepressLookAndFeel::getInterFont (float height, bool isBold)
 
 WinepressLookAndFeel::WinepressLookAndFeel()
 {
-    setColour (juce::TextButton::textColourOffId, WinepressPalette::silverBright);
-    setColour (juce::TextButton::textColourOnId, WinepressPalette::silverBright);
-    setColour (juce::AlertWindow::backgroundColourId, WinepressPalette::panelPinot);
-    setColour (juce::AlertWindow::textColourId, WinepressPalette::silverBright);
-    setColour (juce::AlertWindow::outlineColourId, WinepressPalette::grapeRuby);
-    setColour (juce::PopupMenu::backgroundColourId, WinepressPalette::panelPinot);
-    setColour (juce::PopupMenu::textColourId, WinepressPalette::silverBright);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, WinepressPalette::pinotCrimson.withAlpha (0.45f));
-    setColour (juce::PopupMenu::highlightedTextColourId, WinepressPalette::silverBright);
+    applyCurrentTheme();
+}
+
+void WinepressLookAndFeel::applyCurrentTheme()
+{
+    const auto& t = WinepressThemes::getCurrent();
+
+    setColour (juce::TextButton::textColourOffId, t.textPrimary);
+    setColour (juce::TextButton::textColourOnId, t.textPrimary);
+    setColour (juce::ComboBox::textColourId, t.textPrimary);
+    setColour (juce::ComboBox::outlineColourId, t.borderLine);
+    setColour (juce::Label::textColourId, t.textPrimary);
+    setColour (juce::AlertWindow::backgroundColourId, t.panelCard);
+    setColour (juce::AlertWindow::textColourId, t.textPrimary);
+    setColour (juce::AlertWindow::outlineColourId, t.accentPrimary);
+    setColour (juce::PopupMenu::backgroundColourId, t.panelCard);
+    setColour (juce::PopupMenu::textColourId, t.textPrimary);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, t.accentDeep.withAlpha (0.35f));
+    setColour (juce::PopupMenu::highlightedTextColourId, t.textPrimary);
 }
 
 void WinepressLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                                              float sliderPos, float rotaryStartAngle,
                                              float rotaryEndAngle, juce::Slider& slider)
 {
+    const auto& t = WinepressThemes::getCurrent();
     const float radius  = std::min (width, height) * 0.5f - 3.5f;
     const float centreX = x + width * 0.5f;
     const float centreY = y + height * 0.5f;
@@ -63,17 +106,17 @@ void WinepressLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, in
 
     const auto accent = slider.findColour (juce::Slider::rotarySliderFillColourId);
 
-    g.setColour (WinepressPalette::bgBottleBlack);
+    g.setColour (t.bgCanvas);
     g.fillEllipse (centreX - radius + 3.0f, centreY - radius + 3.0f,
                    (radius - 3.0f) * 2.0f, (radius - 3.0f) * 2.0f);
 
-    g.setColour (WinepressPalette::silverMuted.withAlpha (0.28f));
+    g.setColour (t.textMuted.withAlpha (0.32f));
     g.drawEllipse (centreX - radius + 3.0f, centreY - radius + 3.0f,
                    (radius - 3.0f) * 2.0f, (radius - 3.0f) * 2.0f, 1.0f);
 
     juce::Path bgArc;
     bgArc.addCentredArc (centreX, centreY, radius, radius, 0.0f, rotaryStartAngle, rotaryEndAngle, true);
-    g.setColour (WinepressPalette::borderBurgundy.brighter (0.25f));
+    g.setColour (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.08f) : t.borderLine.brighter (0.25f));
     g.strokePath (bgArc, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     if (slider.isEnabled())
@@ -90,18 +133,21 @@ void WinepressLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, in
     pointer.startNewSubPath (centreX + innerR * std::sin (angle), centreY - innerR * std::cos (angle));
     pointer.lineTo          (centreX + outerR * std::sin (angle), centreY - outerR * std::cos (angle));
 
-    g.setColour (WinepressPalette::silverBright);
+    g.setColour (t.textPrimary);
     g.strokePath (pointer, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void WinepressLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool,
                                          int, int, int, int, juce::ComboBox& box)
 {
+    const auto& t = WinepressThemes::getCurrent();
     auto bounds = juce::Rectangle<int> (0, 0, width, height).toFloat().reduced (0.5f);
-    g.setColour (WinepressPalette::bgBottleBlack);
+
+    g.setColour (t.bgCanvas);
     g.fillRoundedRectangle (bounds, 4.5f);
 
-    g.setColour (box.hasKeyboardFocus (true) ? WinepressPalette::grapeRuby : WinepressPalette::borderBurgundy.brighter (0.2f));
+    g.setColour (box.hasKeyboardFocus (true) ? t.accentPrimary
+                                             : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
     g.drawRoundedRectangle (bounds, 4.5f, 1.0f);
 
     const float arrowX = width - 11.0f;
@@ -110,12 +156,14 @@ void WinepressLookAndFeel::drawComboBox (juce::Graphics& g, int width, int heigh
     p.startNewSubPath (arrowX - 3.0f, arrowY - 1.5f);
     p.lineTo          (arrowX,        arrowY + 1.8f);
     p.lineTo          (arrowX + 3.0f, arrowY - 1.5f);
-    g.setColour (WinepressPalette::silverMuted);
+    g.setColour (t.textMuted);
     g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void WinepressLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
+    const auto& t = WinepressThemes::getCurrent();
+    label.setColour (juce::Label::textColourId, t.textPrimary);
     label.setBounds (6, 0, box.getWidth() - 18, box.getHeight());
     label.setFont (getInterFont (box.getHeight() < 22 ? 10.2f : 11.2f, true));
     label.setJustificationType (juce::Justification::centredLeft);
@@ -124,17 +172,19 @@ void WinepressLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Labe
 void WinepressLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                                              bool shouldDrawButtonAsHighlighted, bool)
 {
+    const auto& t = WinepressThemes::getCurrent();
     auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
     const bool on = button.getToggleState();
 
-    g.setColour (on ? WinepressPalette::pinotCrimson.withAlpha (0.42f) : WinepressPalette::bgBottleBlack);
+    g.setColour (on ? t.accentDeep.withAlpha (WinepressThemes::isWhiteWine() ? 0.24f : 0.42f) : t.bgCanvas);
     g.fillRoundedRectangle (bounds, 4.5f);
 
-    g.setColour (on ? WinepressPalette::grapeRuby
-                    : (shouldDrawButtonAsHighlighted ? WinepressPalette::silverMuted : WinepressPalette::borderBurgundy.brighter (0.2f)));
+    g.setColour (on ? t.accentPrimary
+                    : (shouldDrawButtonAsHighlighted ? t.textMuted
+                                                     : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f))));
     g.drawRoundedRectangle (bounds, 4.5f, on ? 1.2f : 1.0f);
 
-    g.setColour (on ? WinepressPalette::silverBright : WinepressPalette::silverMuted);
+    g.setColour (on ? t.textPrimary : t.textMuted);
     g.setFont (getInterFont (9.8f, true));
     g.drawText (button.getButtonText(), bounds, juce::Justification::centred);
 }
@@ -143,15 +193,19 @@ void WinepressLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button
                                                  const juce::Colour&,
                                                  bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown)
 {
+    const auto& t = WinepressThemes::getCurrent();
     auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
     const bool toggled = button.getToggleState();
 
-    g.setColour ((shouldDrawButtonAsDown || toggled) ? WinepressPalette::pinotCrimson.withAlpha (0.45f)
-                                                     : (shouldDrawButtonAsHighlighted ? WinepressPalette::panelPinot.brighter (0.14f)
-                                                                                      : WinepressPalette::bgBottleBlack));
+    const auto hoverBg = WinepressThemes::isWhiteWine() ? t.panelCard.darker (0.06f) : t.panelCard.brighter (0.14f);
+    const auto activeBg = t.accentDeep.withAlpha (WinepressThemes::isWhiteWine() ? 0.24f : 0.45f);
+
+    g.setColour ((shouldDrawButtonAsDown || toggled) ? activeBg
+                                                     : (shouldDrawButtonAsHighlighted ? hoverBg : t.bgCanvas));
     g.fillRoundedRectangle (bounds, 5.0f);
 
-    g.setColour ((shouldDrawButtonAsHighlighted || toggled) ? WinepressPalette::grapeRuby : WinepressPalette::borderBurgundy.brighter (0.2f));
+    g.setColour ((shouldDrawButtonAsHighlighted || toggled) ? t.accentPrimary
+                                                            : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.10f) : t.borderLine.brighter (0.2f)));
     g.drawRoundedRectangle (bounds, 5.0f, 1.1f);
 }
 
@@ -164,14 +218,13 @@ WinepressKnob::WinepressKnob (juce::AudioProcessorValueTreeState& apvts,
                               const juce::String& paramID,
                               const juce::String& labelText,
                               const juce::String& unitText,
-                              juce::Colour accentColour,
+                              AccentRole accentRole,
                               bool isPrimary,
                               bool compactMode)
-    : accent (accentColour), unit (unitText), primary (isPrimary), compact (compactMode)
+    : role (accentRole), unit (unitText), primary (isPrimary), compact (compactMode)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    slider.setColour (juce::Slider::rotarySliderFillColourId, accent);
     slider.setMouseDragSensitivity (160);
     slider.onValueChange = [this] { updateValueText(); };
     addAndMakeVisible (slider);
@@ -179,12 +232,10 @@ WinepressKnob::WinepressKnob (juce::AudioProcessorValueTreeState& apvts,
     nameLabel.setText (labelText, juce::dontSendNotification);
     nameLabel.setJustificationType (juce::Justification::centred);
     nameLabel.setFont (WinepressLookAndFeel::getInterFont (compact ? 9.5f : (primary ? 10.8f : 10.0f), true));
-    nameLabel.setColour (juce::Label::textColourId, WinepressPalette::silverMuted);
     addAndMakeVisible (nameLabel);
 
     valueLabel.setJustificationType (juce::Justification::centred);
     valueLabel.setFont (WinepressLookAndFeel::getInterFont (compact ? 9.8f : (primary ? 11.4f : 10.4f), true));
-    valueLabel.setColour (juce::Label::textColourId, WinepressPalette::silverBright);
     valueLabel.setEditable (false, true, false);
     valueLabel.onTextChange = [this]
     {
@@ -194,8 +245,27 @@ WinepressKnob::WinepressKnob (juce::AudioProcessorValueTreeState& apvts,
     };
     addAndMakeVisible (valueLabel);
 
+    refreshThemeColors();
+
     attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, paramID, slider);
     updateValueText();
+}
+
+void WinepressKnob::refreshThemeColors()
+{
+    const auto& t = WinepressThemes::getCurrent();
+    juce::Colour c = t.accentPrimary;
+    switch (role)
+    {
+        case AccentRole::Primary:   c = t.accentPrimary;   break;
+        case AccentRole::Secondary: c = t.accentSecondary; break;
+        case AccentRole::Deep:      c = t.accentDeep;      break;
+        case AccentRole::Neutral:   c = t.textPrimary;     break;
+    }
+
+    slider.setColour (juce::Slider::rotarySliderFillColourId, c);
+    nameLabel.setColour (juce::Label::textColourId, t.textMuted);
+    valueLabel.setColour (juce::Label::textColourId, t.textPrimary);
 }
 
 void WinepressKnob::updateValueText()
@@ -236,33 +306,33 @@ void WinepressKnob::resized()
 WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProcessor& p)
     : AudioProcessorEditor (&p),
       audioProcessor (p),
-      acxKnob       (p.apvts, "variac",         "AC-X",       "V",  WinepressPalette::filamentAmber, true),
-      glideKnob     (p.apvts, "glide",          "GLIDE",      "s",  WinepressPalette::silverBright,  false),
-      masterKnob    (p.apvts, "masterGain",     "MASTER",     "dB", WinepressPalette::grapeRuby,     false),
-      osc1ShapeKnob (p.apvts, "osc1Shape",      "SHAPE",      "%",  WinepressPalette::grapeRuby,     true),
-      osc1BiasKnob  (p.apvts, "osc1Bias",       "GRID BIAS",  "%",  WinepressPalette::filamentAmber, false),
-      osc1LevelKnob (p.apvts, "osc1Level",      "LEVEL",      "%",  WinepressPalette::silverBright,  false),
-      osc2ShapeKnob (p.apvts, "osc2Shape",      "SHAPE",      "%",  WinepressPalette::grapeRuby,     true),
-      osc2SemiKnob  (p.apvts, "osc2Semi",       "SEMI",       "st", WinepressPalette::silverBright,  false),
-      osc2DetuneKnob(p.apvts, "osc2Detune",     "DETUNE",     "ct", WinepressPalette::silverBright,  false),
-      osc2BiasKnob  (p.apvts, "osc2Bias",       "GRID BIAS",  "%",  WinepressPalette::filamentAmber, false),
-      osc2LevelKnob (p.apvts, "osc2Level",      "LEVEL",      "%",  WinepressPalette::silverBright,  false),
-      subLevelKnob  (p.apvts, "subLevel",       "SUB",        "%",  WinepressPalette::pinotCrimson,  false),
-      cutoffKnob    (p.apvts, "filterCutoff",   "CUTOFF",     "Hz", WinepressPalette::grapeRuby,     true),
-      resKnob       (p.apvts, "filterRes",      "RESONANCE",  "%",  WinepressPalette::filamentAmber, true),
-      fltEnvKnob    (p.apvts, "filterEnvAmt",   "ENV AMT",    "%",  WinepressPalette::silverBright,  false),
-      keyTrackKnob  (p.apvts, "filterKeyTrack", "KEY TRACK",  "%",  WinepressPalette::silverBright,  false),
-      ampAKnob      (p.apvts, "ampAttack",      "A",          "s",  WinepressPalette::grapeRuby,     false),
-      ampDKnob      (p.apvts, "ampDecay",       "D",          "s",  WinepressPalette::grapeRuby,     false),
-      ampSKnob      (p.apvts, "ampSustain",     "S",          "%",  WinepressPalette::grapeRuby,     false),
-      ampRKnob      (p.apvts, "ampRelease",     "R",          "s",  WinepressPalette::grapeRuby,     false),
-      fltAKnob      (p.apvts, "fltAttack",      "A",          "s",  WinepressPalette::filamentAmber, false),
-      fltDKnob      (p.apvts, "fltDecay",       "D",          "s",  WinepressPalette::filamentAmber, false),
-      fltSKnob      (p.apvts, "fltSustain",     "S",          "%",  WinepressPalette::filamentAmber, false),
-      fltRKnob      (p.apvts, "fltRelease",     "R",          "s",  WinepressPalette::filamentAmber, false),
-      spreadKnob    (p.apvts, "voiceSpread",    "VOICE SPREAD",   "%", WinepressPalette::grapeRuby,     false),
-      toleranceKnob (p.apvts, "compTolerance",  "COMP TOLERANCE", "%", WinepressPalette::filamentAmber, false),
-      sagKnob       (p.apvts, "rectifierSag",   "RECTIFIER SAG",  "%", WinepressPalette::pinotCrimson,  false)
+      acxKnob       (p.apvts, "variac",         "AC-X",       "V",  WinepressKnob::AccentRole::Secondary, true),
+      glideKnob     (p.apvts, "glide",          "GLIDE",      "s",  WinepressKnob::AccentRole::Neutral,   false),
+      masterKnob    (p.apvts, "masterGain",     "MASTER",     "dB", WinepressKnob::AccentRole::Primary,   false),
+      osc1ShapeKnob (p.apvts, "osc1Shape",      "SHAPE",      "%",  WinepressKnob::AccentRole::Primary,   true),
+      osc1BiasKnob  (p.apvts, "osc1Bias",       "GRID BIAS",  "%",  WinepressKnob::AccentRole::Secondary, false),
+      osc1LevelKnob (p.apvts, "osc1Level",      "LEVEL",      "%",  WinepressKnob::AccentRole::Neutral,   false),
+      osc2ShapeKnob (p.apvts, "osc2Shape",      "SHAPE",      "%",  WinepressKnob::AccentRole::Primary,   true),
+      osc2SemiKnob  (p.apvts, "osc2Semi",       "SEMI",       "st", WinepressKnob::AccentRole::Neutral,   false),
+      osc2DetuneKnob(p.apvts, "osc2Detune",     "DETUNE",     "ct", WinepressKnob::AccentRole::Neutral,   false),
+      osc2BiasKnob  (p.apvts, "osc2Bias",       "GRID BIAS",  "%",  WinepressKnob::AccentRole::Secondary, false),
+      osc2LevelKnob (p.apvts, "osc2Level",      "LEVEL",      "%",  WinepressKnob::AccentRole::Neutral,   false),
+      subLevelKnob  (p.apvts, "subLevel",       "SUB",        "%",  WinepressKnob::AccentRole::Deep,      false),
+      cutoffKnob    (p.apvts, "filterCutoff",   "CUTOFF",     "Hz", WinepressKnob::AccentRole::Primary,   true),
+      resKnob       (p.apvts, "filterRes",      "RESONANCE",  "%",  WinepressKnob::AccentRole::Secondary, true),
+      fltEnvKnob    (p.apvts, "filterEnvAmt",   "ENV AMT",    "%",  WinepressKnob::AccentRole::Neutral,   false),
+      keyTrackKnob  (p.apvts, "filterKeyTrack", "KEY TRACK",  "%",  WinepressKnob::AccentRole::Neutral,   false),
+      ampAKnob      (p.apvts, "ampAttack",      "A",          "s",  WinepressKnob::AccentRole::Primary,   false),
+      ampDKnob      (p.apvts, "ampDecay",       "D",          "s",  WinepressKnob::AccentRole::Primary,   false),
+      ampSKnob      (p.apvts, "ampSustain",     "S",          "%",  WinepressKnob::AccentRole::Primary,   false),
+      ampRKnob      (p.apvts, "ampRelease",     "R",          "s",  WinepressKnob::AccentRole::Primary,   false),
+      fltAKnob      (p.apvts, "fltAttack",      "A",          "s",  WinepressKnob::AccentRole::Secondary, false),
+      fltDKnob      (p.apvts, "fltDecay",       "D",          "s",  WinepressKnob::AccentRole::Secondary, false),
+      fltSKnob      (p.apvts, "fltSustain",     "S",          "%",  WinepressKnob::AccentRole::Secondary, false),
+      fltRKnob      (p.apvts, "fltRelease",     "R",          "s",  WinepressKnob::AccentRole::Secondary, false),
+      spreadKnob    (p.apvts, "voiceSpread",    "VOICE SPREAD",   "%", WinepressKnob::AccentRole::Primary,   false),
+      toleranceKnob (p.apvts, "compTolerance",  "COMP TOLERANCE", "%", WinepressKnob::AccentRole::Secondary, false),
+      sagKnob       (p.apvts, "rectifierSag",   "RECTIFIER SAG",  "%", WinepressKnob::AccentRole::Deep,      false)
 {
     setLookAndFeel (&winepressLnf);
 
@@ -325,7 +395,7 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
     {
         const auto prefix = "lfo" + juce::String (i + 1);
         auto& grp = lfoGroups[static_cast<size_t> (i)];
-        const auto accent = (i == 0) ? WinepressPalette::grapeRuby : WinepressPalette::filamentAmber;
+        const auto role = (i == 0) ? WinepressKnob::AccentRole::Primary : WinepressKnob::AccentRole::Secondary;
 
         grp.syncAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
             p.apvts, prefix + "Sync", grp.syncBtn);
@@ -335,9 +405,9 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
         grp.syncDivAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
             p.apvts, prefix + "SyncDiv", grp.syncDivBox);
 
-        grp.rateKnob  = std::make_unique<WinepressKnob> (p.apvts, prefix + "Rate",  "RATE",  "Hz", accent, false, true);
-        grp.shapeKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Shape", "SHAPE", "%",  accent, false, true);
-        grp.noiseKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Noise", "NOISE", "%",  WinepressPalette::silverBright, false, true);
+        grp.rateKnob  = std::make_unique<WinepressKnob> (p.apvts, prefix + "Rate",  "RATE",  "Hz", role, false, true);
+        grp.shapeKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Shape", "SHAPE", "%",  role, false, true);
+        grp.noiseKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Noise", "NOISE", "%",  WinepressKnob::AccentRole::Neutral, false, true);
 
         addChildComponent (grp.syncBtn);
         addChildComponent (grp.syncDivBox);
@@ -356,21 +426,45 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
     {
         const auto prefix = "mod" + juce::String (nodeTags[n]);
         auto& node = nodeGroups[static_cast<size_t> (n)];
-        const auto accent = (n < 2) ? WinepressPalette::grapeRuby : WinepressPalette::filamentAmber;
+        const auto role = (n < 2) ? WinepressKnob::AccentRole::Primary : WinepressKnob::AccentRole::Secondary;
 
         node.destBox.addItemList (destNames, 1);
         node.destAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
             p.apvts, prefix + "Dest", node.destBox);
 
-        node.depthKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Depth", "DEPTH", "%",  accent, false, true);
-        node.slewKnob  = std::make_unique<WinepressKnob> (p.apvts, prefix + "Slew",  "SLEW",  "ms", WinepressPalette::silverBright, false, true);
+        node.depthKnob = std::make_unique<WinepressKnob> (p.apvts, prefix + "Depth", "DEPTH", "%",  role, false, true);
+        node.slewKnob  = std::make_unique<WinepressKnob> (p.apvts, prefix + "Slew",  "SLEW",  "ms", WinepressKnob::AccentRole::Neutral, false, true);
 
         addChildComponent (node.destBox);
         addChildComponent (*node.depthKnob);
         addChildComponent (*node.slewKnob);
     }
 
-    // Freely resizable window with roomier default size
+    loadSclBtn.onClick = [this] { openTuningFileChooser (false); };
+    loadKbmBtn.onClick = [this] { openTuningFileChooser (true); };
+
+    mtsToggleBtn.setToggleState (audioProcessor.microtuning.isMtsEnabled(), juce::dontSendNotification);
+    mtsToggleBtn.onClick = [this]
+    {
+        audioProcessor.microtuning.setMtsEnabled (mtsToggleBtn.getToggleState());
+        repaint();
+    };
+
+    resetTuningBtn.onClick = [this]
+    {
+        audioProcessor.microtuning.resetTo12TET();
+        repaint();
+    };
+
+    for (auto* trim : std::initializer_list<juce::Component*> {
+             &spreadKnob, &toleranceKnob, &sagKnob,
+             &loadSclBtn, &loadKbmBtn, &mtsToggleBtn, &resetTuningBtn })
+    {
+        addChildComponent (trim);
+    }
+
+    applyThemeToAllControls();
+
     setResizable (true, true);
     setResizeLimits (980, 580, 1680, 1040);
     setSize (1180, 690);
@@ -384,6 +478,60 @@ WinepressAudioProcessorEditor::~WinepressAudioProcessorEditor()
     setLookAndFeel (nullptr);
 }
 
+void WinepressAudioProcessorEditor::applyThemeToAllControls()
+{
+    winepressLnf.applyCurrentTheme();
+
+    for (auto* k : { &acxKnob, &glideKnob, &masterKnob,
+                     &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob,
+                     &osc2ShapeKnob, &osc2SemiKnob, &osc2DetuneKnob, &osc2BiasKnob, &osc2LevelKnob, &subLevelKnob,
+                     &cutoffKnob, &resKnob, &fltEnvKnob, &keyTrackKnob,
+                     &ampAKnob, &ampDKnob, &ampSKnob, &ampRKnob,
+                     &fltAKnob, &fltDKnob, &fltSKnob, &fltRKnob,
+                     &spreadKnob, &toleranceKnob, &sagKnob })
+    {
+        k->refreshThemeColors();
+    }
+
+    for (auto& grp : lfoGroups)
+    {
+        grp.rateKnob->refreshThemeColors();
+        grp.shapeKnob->refreshThemeColors();
+        grp.noiseKnob->refreshThemeColors();
+        grp.syncDivBox.lookAndFeelChanged();
+    }
+
+    for (auto& node : nodeGroups)
+    {
+        node.depthKnob->refreshThemeColors();
+        node.slewKnob->refreshThemeColors();
+        node.destBox.lookAndFeelChanged();
+    }
+
+    presetSelector.lookAndFeelChanged();
+    voiceModeSelector.lookAndFeelChanged();
+    filterSlopeSelector.lookAndFeelChanged();
+    sendLookAndFeelChange();
+    repaint();
+}
+
+void WinepressAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
+{
+    if (logoArea.contains (event.getPosition()))
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    else
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+}
+
+void WinepressAudioProcessorEditor::mouseUp (const juce::MouseEvent& event)
+{
+    if (logoArea.contains (event.getPosition()))
+    {
+        WinepressThemes::setWhiteWine (! WinepressThemes::isWhiteWine());
+        applyThemeToAllControls();
+    }
+}
+
 void WinepressAudioProcessorEditor::toggleDrawer()
 {
     const bool newState = drawerToggleBtn.getToggleState();
@@ -391,8 +539,12 @@ void WinepressAudioProcessorEditor::toggleDrawer()
         return;
 
     isDrawerOpen = newState;
-    for (auto* trim : { &spreadKnob, &toleranceKnob, &sagKnob })
+    for (auto* trim : std::initializer_list<juce::Component*> {
+             &spreadKnob, &toleranceKnob, &sagKnob,
+             &loadSclBtn, &loadKbmBtn, &mtsToggleBtn, &resetTuningBtn })
+    {
         trim->setVisible (isDrawerOpen);
+    }
 
     constexpr int drawerDelta = 126;
     const int curW = getWidth();
@@ -481,6 +633,8 @@ void WinepressAudioProcessorEditor::resized()
     auto bounds = getLocalBounds().reduced (14);
 
     auto header = bounds.removeFromTop (30);
+    logoArea = header.withWidth (122);
+
     drawerToggleBtn.setBounds   (header.removeFromRight (58).reduced (0, 2));
     header.removeFromRight (6);
     matrixToggleBtn.setBounds   (header.removeFromRight (72).reduced (0, 2));
@@ -505,27 +659,42 @@ void WinepressAudioProcessorEditor::resized()
         bounds.removeFromBottom (10);
 
         auto innerDrawer = drawerArea.reduced (16, 8);
-        innerDrawer.removeFromTop (18); // clear "INTERNAL CALIBRATION" label
-        const int trioWidth = std::min (innerDrawer.getWidth(), 540);
+        innerDrawer.removeFromTop (18);
+
+        // Far-right Microtuning & MTS-ESP block
+        tuningBoxArea = innerDrawer.removeFromRight (340).reduced (4, 2);
+        innerDrawer.removeFromRight (16);
+
+        auto tunWork = tuningBoxArea.reduced (8, 6);
+        auto topBtns = tunWork.removeFromTop (24);
+        loadSclBtn.setBounds (topBtns.removeFromLeft (96));
+        topBtns.removeFromLeft (6);
+        loadKbmBtn.setBounds (topBtns.removeFromLeft (96));
+        topBtns.removeFromLeft (6);
+        mtsToggleBtn.setBounds (topBtns.removeFromLeft (72));
+        topBtns.removeFromLeft (6);
+        resetTuningBtn.setBounds (topBtns);
+
+        // Left/Center Calibration Trimmers
+        const int trioWidth = std::min (innerDrawer.getWidth(), 500);
         auto centeredTrio = innerDrawer.withSizeKeepingCentre (trioWidth, innerDrawer.getHeight());
         const int colW = centeredTrio.getWidth() / 3;
 
-        spreadKnob.setBounds    (centeredTrio.removeFromLeft (colW).reduced (16, 0));
-        toleranceKnob.setBounds (centeredTrio.removeFromLeft (colW).reduced (16, 0));
-        sagKnob.setBounds       (centeredTrio.reduced (16, 0));
+        spreadKnob.setBounds    (centeredTrio.removeFromLeft (colW).reduced (12, 0));
+        toleranceKnob.setBounds (centeredTrio.removeFromLeft (colW).reduced (12, 0));
+        sagKnob.setBounds       (centeredTrio.reduced (12, 0));
     }
     else
     {
         drawerArea = {};
+        tuningBoxArea = {};
     }
 
-    // Proportional two-row split so resizing scales both rows smoothly
     const int topRowH = static_cast<int> ((bounds.getHeight() - 10) * 0.51f);
     auto topRow = bounds.removeFromTop (topRowH);
     bounds.removeFromTop (10);
     auto bottomRow = bounds;
 
-    // Top Row: Osc 1 (22%) | Center Scope/Matrix Card (48%) | Osc 2 + Sub (30%)
     const int w = topRow.getWidth();
     osc1Area = topRow.removeFromLeft (static_cast<int> (w * 0.22f));
     topRow.removeFromLeft (10);
@@ -560,7 +729,7 @@ void WinepressAudioProcessorEditor::resized()
         subLevelKnob.setBounds   (b.reduced (3));
     }
 
-    // Bottom Row: ZDF Filter (36%) | Envelopes (42%) | Power & Master (22%)
+    // Bottom Row
     const int bw = bottomRow.getWidth();
     filterArea = bottomRow.removeFromLeft (static_cast<int> (bw * 0.36f));
     bottomRow.removeFromLeft (10);
@@ -623,7 +792,6 @@ void WinepressAudioProcessorEditor::layoutMatrixControls()
         auto lfoCol = row.removeFromLeft (static_cast<int> (row.getWidth() * 0.44f)).reduced (5, 4);
         row.removeFromLeft (8);
 
-        // LFO Header + Sync Toggle
         auto lfoTop = lfoCol.removeFromTop (20);
         lfoGroups[static_cast<size_t> (i)].syncBtn.setBounds (lfoTop.removeFromRight (46).reduced (0, 1));
         lfoCol.removeFromTop (2);
@@ -635,7 +803,6 @@ void WinepressAudioProcessorEditor::layoutMatrixControls()
         lfoGroups[static_cast<size_t> (i)].shapeKnob->setBounds (lfoCol.removeFromLeft (kw));
         lfoGroups[static_cast<size_t> (i)].noiseKnob->setBounds (lfoCol);
 
-        // Two Routing Nodes per LFO
         const int nodeW = (row.getWidth() - 6) / 2;
         for (int sub = 0; sub < 2; ++sub)
         {
@@ -655,15 +822,16 @@ void WinepressAudioProcessorEditor::layoutMatrixControls()
 
 void WinepressAudioProcessorEditor::drawCardFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title)
 {
+    const auto& t = WinepressThemes::getCurrent();
     auto b = area.toFloat();
-    g.setColour (WinepressPalette::panelPinot);
+    g.setColour (t.panelCard);
     g.fillRoundedRectangle (b, 8.0f);
-    g.setColour (WinepressPalette::borderBurgundy);
+    g.setColour (t.borderLine);
     g.drawRoundedRectangle (b, 8.0f, 1.0f);
 
     if (title.isNotEmpty())
     {
-        g.setColour (WinepressPalette::grapeRuby);
+        g.setColour (t.accentPrimary);
         g.setFont (WinepressLookAndFeel::getInterFont (11.0f, true));
         g.drawText (title, b.reduced (10, 6).removeFromTop (14), juce::Justification::centredLeft);
     }
@@ -671,19 +839,21 @@ void WinepressAudioProcessorEditor::drawCardFrame (juce::Graphics& g, juce::Rect
 
 void WinepressAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (WinepressPalette::bgBottleBlack);
+    const auto& t = WinepressThemes::getCurrent();
+    g.fillAll (t.bgCanvas);
 
     auto header = getLocalBounds().reduced (14).removeFromTop (30);
     header.removeFromLeft (4);
 
-    g.setColour (WinepressPalette::grapeRuby);
+    // Clickable Logo Region (Pinot Noir <-> White Wine theme switch)
+    g.setColour (t.accentPrimary);
     g.setFont (WinepressLookAndFeel::getGaramondFont (26.0f, false));
     g.drawText ("Winepress", header.removeFromLeft (118), juce::Justification::centredLeft);
 
     auto subtitleArea = header.withTrimmedRight (535);
     if (subtitleArea.getWidth() > 40)
     {
-        g.setColour (WinepressPalette::silverMuted);
+        g.setColour (t.textMuted);
         g.setFont (WinepressLookAndFeel::getInterFont (10.5f, false));
         g.drawText ("THERMIONIC POLYPHONIC SYNTHESIZER", subtitleArea, juce::Justification::centredLeft, true);
     }
@@ -702,9 +872,9 @@ void WinepressAudioProcessorEditor::paint (juce::Graphics& g)
         auto fltTag = b.removeFromLeft (36);
 
         g.setFont (WinepressLookAndFeel::getInterFont (10.0f, true));
-        g.setColour (WinepressPalette::grapeRuby);
+        g.setColour (t.accentPrimary);
         g.drawText ("AMP", ampTag, juce::Justification::centredLeft);
-        g.setColour (WinepressPalette::filamentAmber);
+        g.setColour (t.accentSecondary);
         g.drawText ("FLT", fltTag, juce::Justification::centredLeft);
     }
 
@@ -716,6 +886,7 @@ void WinepressAudioProcessorEditor::paint (juce::Graphics& g)
 
 void WinepressAudioProcessorEditor::drawLfoMiniWave (juce::Graphics& g, juce::Rectangle<float> box, int lfoIdx, juce::Colour accent)
 {
+    const auto& t = WinepressThemes::getCurrent();
     const auto prefix = "lfo" + juce::String (lfoIdx + 1);
     const float shape = audioProcessor.apvts.getRawParameterValue (prefix + "Shape")->load() * 0.01f;
     const float noise = audioProcessor.apvts.getRawParameterValue (prefix + "Noise")->load() * 0.01f;
@@ -723,7 +894,7 @@ void WinepressAudioProcessorEditor::drawLfoMiniWave (juce::Graphics& g, juce::Re
     const float starvation = juce::jlimit (0.0f, 1.0f, (120.0f - volts) / 55.0f);
     const float totalNoise = juce::jlimit (0.0f, 1.0f, noise * (0.4f + starvation * 1.2f) + starvation * 0.25f);
 
-    g.setColour (WinepressPalette::panelPinot);
+    g.setColour (t.panelCard);
     g.fillRoundedRectangle (box, 3.0f);
 
     juce::Path wave;
@@ -754,7 +925,6 @@ void WinepressAudioProcessorEditor::drawLfoMiniWave (juce::Graphics& g, juce::Re
             val = saw * (1.0f - b) + sq * b;
         }
 
-        // Deterministic micro-jitter preview scaled by Noise + AC-X starvation
         const float hash = std::sin (static_cast<float> (s * 17 + lfoIdx * 31) * 12.9898f);
         val = juce::jlimit (-1.0f, 1.0f, val * (1.0f - totalNoise * 0.25f) + hash * totalNoise * 0.42f);
 
@@ -772,6 +942,7 @@ void WinepressAudioProcessorEditor::drawLfoMiniWave (juce::Graphics& g, juce::Re
 
 void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rectangle<int> area)
 {
+    const auto& t = WinepressThemes::getCurrent();
     drawCardFrame (g, area, isMatrixView ? "DIRTY LFOs & CV-SLEW MATRIX" : "TUBE OUTPUT & B+ TELEMETRY");
 
     if (isMatrixView)
@@ -786,18 +957,17 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
             auto lfoBox = row.removeFromLeft (static_cast<int> (row.getWidth() * 0.44f));
             row.removeFromLeft (8);
 
-            g.setColour (WinepressPalette::bgBottleBlack);
+            g.setColour (t.bgCanvas);
             g.fillRoundedRectangle (lfoBox.toFloat(), 5.0f);
-            g.setColour (WinepressPalette::borderBurgundy.withAlpha (0.85f));
+            g.setColour (t.borderLine.withAlpha (0.85f));
             g.drawRoundedRectangle (lfoBox.toFloat(), 5.0f, 1.0f);
 
-            const auto accent = (i == 0) ? WinepressPalette::grapeRuby : WinepressPalette::filamentAmber;
+            const auto accent = (i == 0) ? t.accentPrimary : t.accentSecondary;
             auto headerStrip = lfoBox.reduced (6, 4).removeFromTop (18);
             g.setColour (accent);
             g.setFont (WinepressLookAndFeel::getInterFont (10.2f, true));
             g.drawText ("LFO " + juce::String (i + 1), headerStrip.removeFromLeft (42), juce::Justification::centredLeft);
 
-            // Mini live LFO waveform preview between "LFO N" and "SYNC"
             auto waveBox = headerStrip.withTrimmedRight (50).reduced (2, 2).toFloat();
             if (waveBox.getWidth() > 24.0f)
                 drawLfoMiniWave (g, waveBox, i, accent);
@@ -807,12 +977,12 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
             {
                 const int nIdx = i * 2 + sub;
                 auto nBox = (sub == 0 ? row.removeFromLeft (nodeW) : row);
-                g.setColour (WinepressPalette::bgBottleBlack);
+                g.setColour (t.bgCanvas);
                 g.fillRoundedRectangle (nBox.toFloat(), 5.0f);
-                g.setColour (WinepressPalette::borderBurgundy.withAlpha (0.85f));
+                g.setColour (t.borderLine.withAlpha (0.85f));
                 g.drawRoundedRectangle (nBox.toFloat(), 5.0f, 1.0f);
 
-                g.setColour (WinepressPalette::silverMuted);
+                g.setColour (t.textMuted);
                 g.setFont (WinepressLookAndFeel::getInterFont (9.8f, true));
                 g.drawText (nodeTags[nIdx], nBox.reduced (6, 4).removeFromTop (20).removeFromLeft (20), juce::Justification::centredLeft);
             }
@@ -821,12 +991,12 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
     }
 
     auto plot = area.toFloat().reduced (12.0f, 26.0f);
-    g.setColour (WinepressPalette::bgBottleBlack);
+    g.setColour (t.bgCanvas);
     g.fillRoundedRectangle (plot, 6.0f);
-    g.setColour (WinepressPalette::borderBurgundy.withAlpha (0.7f));
+    g.setColour (t.borderLine.withAlpha (0.75f));
     g.drawRoundedRectangle (plot, 6.0f, 1.0f);
 
-    g.setColour (WinepressPalette::gridGrape);
+    g.setColour (t.scopeGrid);
     g.drawHorizontalLine (static_cast<int> (plot.getCentreY()), plot.getX(), plot.getRight());
     for (int i = 1; i < 4; ++i)
     {
@@ -862,10 +1032,10 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
         }
     }
 
-    g.setColour (WinepressPalette::filamentAmber.withAlpha (0.55f));
+    g.setColour (t.accentSecondary.withAlpha (WinepressThemes::isWhiteWine() ? 0.65f : 0.55f));
     g.strokePath (pathR, juce::PathStrokeType (1.5f));
 
-    g.setColour (WinepressPalette::grapeRuby);
+    g.setColour (t.accentPrimary);
     g.strokePath (pathL, juce::PathStrokeType (2.0f));
 
     auto statusStrip = area.reduced (14, 5).removeFromBottom (14);
@@ -874,23 +1044,82 @@ void WinepressAudioProcessorEditor::drawCenterCard (juce::Graphics& g, juce::Rec
     const int maxV    = (audioProcessor.apvts.getRawParameterValue ("voiceMode")->load() < 0.5f) ? 8 : 16;
 
     g.setFont (WinepressLookAndFeel::getInterFont (10.0f, true));
-    g.setColour (volts < 95.0f ? WinepressPalette::filamentAmber : WinepressPalette::silverMuted);
+    g.setColour (volts < 95.0f ? t.accentSecondary : t.textMuted);
     g.drawText ("B+ RAIL: " + juce::String (volts, 1) + " V", statusStrip.removeFromLeft (140), juce::Justification::centredLeft);
 
-    g.setColour (WinepressPalette::silverMuted);
+    g.setColour (t.textMuted);
     g.drawText ("VOICES: " + juce::String (voices) + " / " + juce::String (maxV),
                 statusStrip.removeFromRight (120), juce::Justification::centredRight);
 }
 
 void WinepressAudioProcessorEditor::drawCalibrationDrawer (juce::Graphics& g, juce::Rectangle<int> area)
 {
+    const auto& t = WinepressThemes::getCurrent();
     auto b = area.toFloat();
-    g.setColour (WinepressPalette::drawerPinot);
+    g.setColour (t.drawerCard);
     g.fillRoundedRectangle (b, 8.0f);
-    g.setColour (WinepressPalette::borderBurgundy);
+    g.setColour (t.borderLine);
     g.drawRoundedRectangle (b, 8.0f, 1.0f);
 
-    g.setColour (WinepressPalette::silverMuted);
+    g.setColour (t.textMuted);
     g.setFont (WinepressLookAndFeel::getInterFont (10.0f, true));
-    g.drawText ("INTERNAL CALIBRATION", b.reduced (12, 6).removeFromTop (14), juce::Justification::centredLeft);
+    g.drawText ("INTERNAL CALIBRATION TRIMMERS", b.reduced (12, 6).removeFromTop (14), juce::Justification::centredLeft);
+    if (! tuningBoxArea.isEmpty())
+    {
+        auto tb = tuningBoxArea.toFloat();
+        g.setColour (t.bgCanvas);
+        g.fillRoundedRectangle (tb, 6.0f);
+        g.setColour (t.borderLine.withAlpha (0.85f));
+        g.drawRoundedRectangle (tb, 6.0f, 1.0f);
+
+        auto statusArea = tuningBoxArea.reduced (10, 6);
+        statusArea.removeFromTop (28);
+
+        const bool mtsLinked = audioProcessor.microtuning.isMtsEnabled()
+                            && audioProcessor.microtuning.isMtsMasterConnected();
+
+        g.setFont (WinepressLookAndFeel::getInterFont (10.2f, true));
+        if (mtsLinked)
+        {
+            g.setColour (t.accentSecondary);
+            const auto mtsName = audioProcessor.microtuning.getMtsScaleName();
+            const auto dbg     = audioProcessor.microtuning.getMtsDebugStatus();
+            g.drawText ("MTS: " + (mtsName.isNotEmpty() ? mtsName : "Linked") + " (" + dbg + ")",
+                        statusArea.removeFromTop (18), juce::Justification::centredLeft, true);
+        }
+        else
+        {
+            g.setColour (t.textPrimary);
+            g.drawText ("SCL: " + audioProcessor.microtuning.getSclName(),
+                        statusArea.removeFromTop (18), juce::Justification::centredLeft, true);
+        }
+
+        g.setColour (t.textMuted);
+        g.setFont (WinepressLookAndFeel::getInterFont (9.8f, false));
+        g.drawText ("KBM: " + audioProcessor.microtuning.getKbmName()
+                    + (audioProcessor.microtuning.isMtsEnabled() && ! mtsLinked ? "  |  MTS: Standby" : ""),
+                    statusArea, juce::Justification::centredLeft, true);
+    }
+}
+
+void WinepressAudioProcessorEditor::openTuningFileChooser (bool isKbm)
+{
+    const auto pattern = isKbm ? "*.kbm" : "*.scl";
+    const auto title   = isKbm ? "Select Scala Keyboard Mapping (.kbm)" : "Select Scala Scale File (.scl)";
+
+    tuningChooser = std::make_unique<juce::FileChooser> (title, juce::File(), pattern);
+    tuningChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                [this, isKbm] (const juce::FileChooser& fc)
+    {
+        const auto file = fc.getResult();
+        if (file.existsAsFile())
+        {
+            const auto content = file.loadFileAsString();
+            if (isKbm)
+                audioProcessor.microtuning.loadKbmFromString (content, file.getFileNameWithoutExtension());
+            else
+                audioProcessor.microtuning.loadSclFromString (content, file.getFileNameWithoutExtension());
+            repaint();
+        }
+    });
 }
