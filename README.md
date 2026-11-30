@@ -6,7 +6,7 @@ VST3 custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and th
 
 ## Overview & Design Philosophy  
 
-Winepress is an 8 or 16-voice polyphonic synthesizer designed to squeeze the most out of the concept of inertia. Basic DSP math is fast - too fast to sound analog. Winepress is a test case for all the ways you can slow that math down. Modeled around vintage vacuum tube circuits, passive capacitor envelopes, and an interactive high-voltage power supply. Rather than treating each voice as an isolated mathematical oscillator, every active voice in Winepress draws current from a shared 5U4GB tube-rectified B+ voltage rail fed by the front-panel AC-X line transformer.  
+Winepress is an 8 or 16-voice polyphonic synthesizer designed to squeeze the most out of the concept of inertia. Basic DSP math is fast - too fast to sound analog. Winepress is a test case for all the ways you can slow that math down. It's modeled around vintage vacuum tube circuits, passive capacitor envelopes, and an interactive high-voltage power supply. Rather than treating each voice as an isolated mathematical oscillator, every active voice in Winepress draws current from a shared 5U4GB tube-rectified B+ voltage rail fed by the front-panel AC-X line transformer.  
 
 When dense chords are played, high current draw causes the B+ rail to sag dynamically, gently compressing headroom, shifting triode grid bias, slowing capacitor slew rates, and introducing subtle 120 Hz full-wave rectifier ripple. Paired with per-voice passive component tolerances, continuous waveform morphing, noisy LFOs, and per-node CV slew, Winepress naturally produces living harmonic movement even before external modulation is applied.  
 
