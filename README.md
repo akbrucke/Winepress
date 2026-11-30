@@ -17,7 +17,7 @@ Each voice generates two continuous-morph oscillators and a sub-oscillator, driv
 
 ## Oscillators & Triode Grid Saturation  
 
-Winepress employs PolyBLEP anti-aliased oscillators with continuous morphing and asymmetric triode wave-shaping stages.  
+Winepress pairs two continuously morphing, antialiased PolyBLEP oscillators (Triangle → Saw → Pulse) with dedicated triode tube saturation stages before the filter. Each oscillator runs through an asymmetric vacuum-tube waveshaper governed by a Grid Bias control - shifting the operating point to generate rich even-order harmonics and dynamic duty-cycle compression - while Osc 1 adds a two-stage Drive circuit for aggressive preamp clipping and punch. Because every voice draws from a shared, sag-reactive B+ power rail, starving the AC-X voltage introduces organic thermal pitch drift, ripple, and headroom compression directly at the oscillator core.  
 
 ## ZDF Ladder Filter & Capacitor Envelopes  
 
