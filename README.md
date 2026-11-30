@@ -53,7 +53,7 @@ Winepress includes native microtuning support via direct Scala (.scl and .kbm) f
 <img width="982" height="766" alt="Winepress 2" src="https://github.com/user-attachments/assets/f28c864d-f54b-4106-985e-08e02c7ca6ca" />
 
 ## Theme Studio
-Clicking the Winepress logo opens the Theme Studio, where you can select from available themes, as well as create your own and save them to the themes folder (created automatically on startup.) Themes are stored as simple XML files. A repo with more themes will be available soon.  
+Clicking the Winepress logo opens the Theme Studio, where you can select from available themes, as well as create your own and save them to the themes folder (created automatically on startup.) Themes are stored as simple XML files. For additonal themes and presets, I've started a Winepress-Extra repo [**here**](https://github.com/akbrucke/Winepress-Extra) (that you can contribute to!)  
 
 # Installation
 
