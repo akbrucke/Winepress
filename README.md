@@ -124,5 +124,9 @@ On Linux, this would be: `~/.vst3`
 
 ## Changelog  
 
-WINEPRESS V1.0.0 (November 29, 2026)  
+WINEPRESS v1.0.0 (November 30, 2026)  
 -Released
+
+KNOWN BUGS:  
+-Turning Slew to zero on either LFO makes the LFO noise audible through the signal, when it's supposed to just be a modulation tool. This will be solved in the next release.  
+-The Glide function feels inconsistent and triggers seemingly randomly at times. This will be solved in the next release.  
