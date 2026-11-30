@@ -3,7 +3,7 @@
 <p align="center">
    <img width="546" height="131" alt="WinepressLogo" src="https://github.com/user-attachments/assets/95e3c9ba-7fe1-4561-9e9e-d70211c753c4" />
 </p>
-VST3 custom analog-modeled tube-driven polyphonic synthesizer, vibe-coded and then refined with a human touch
+VST3 custom analog-modeled tube-driven polyphonic synthesizer made with JUCE Framework, vibe-coded and then refined with a human touch
 
 ## Overview & Design Philosophy  
 
