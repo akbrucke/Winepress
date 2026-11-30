@@ -355,14 +355,13 @@ namespace WinepressDSP
             velocity = 0.0f;
         }
 
-        void noteOn (int midiNote, int midiChan, float mappedPitch, float vel, bool instantPitch)
+        void noteOn (int midiNote, int midiChan, float startMidi, float mappedPitch, float vel)
         {
             activeNote    = midiNote;
             activeChannel = midiChan;
             velocity      = vel;
+            currentMidi   = startMidi;
             targetMidi    = mappedPitch;
-            if (instantPitch || currentMidi <= 0.0f)
-                currentMidi = targetMidi;
 
             ampEnv.noteOn();
             fltEnv.noteOn();
@@ -596,6 +595,8 @@ namespace WinepressDSP
             xfmrMemL = xfmrMemR = 0.0f;
             outDcInL = outDcOutL = outDcInR = outDcOutR = 0.0f;
             nodeSlewStates.fill (0.0f);
+            lastPlayedMidi = -1.0f;
+            heldNotes.fill (false);
             for (auto& lfo : lfos)
                 lfo.prepare (sr);
             for (auto& v : voices)
@@ -613,16 +614,32 @@ namespace WinepressDSP
                 if (tuning.isNoteFiltered (note, chan))
                     return;
 
+                bool anyKeyHeld = false;
+                for (bool held : heldNotes)
+                {
+                    if (held)
+                    {
+                        anyKeyHeld = true;
+                        break;
+                    }
+                }
+
+                if (note >= 0 && note < 128)
+                    heldNotes[static_cast<size_t> (note)] = true;
+
                 const float mappedPitch = tuning.getMappedMidiNote (note, chan);
                 const float vel = msg.getFloatVelocity();
-                const bool anyHeld = countActiveVoices (voiceLimit) > 0;
+                const float startPitch = (anyKeyHeld && lastPlayedMidi > 0.0f && glideTime > 0.002f)
+                                       ? lastPlayedMidi
+                                       : mappedPitch;
+                lastPlayedMidi = mappedPitch;
 
                 for (int i = 0; i < voiceLimit; ++i)
                 {
                     if (voices[static_cast<size_t> (i)].isActive()
                         && voices[static_cast<size_t> (i)].getNote() == note)
                     {
-                        voices[static_cast<size_t> (i)].noteOn (note, chan, mappedPitch, vel, glideTime <= 0.002f);
+                        voices[static_cast<size_t> (i)].noteOn (note, chan, startPitch, mappedPitch, vel);
                         return;
                     }
                 }
@@ -651,11 +668,14 @@ namespace WinepressDSP
                     }
                 }
 
-                voices[static_cast<size_t> (chosen)].noteOn (note, chan, mappedPitch, vel, ! anyHeld || glideTime <= 0.002f);
+                voices[static_cast<size_t> (chosen)].noteOn (note, chan, startPitch, mappedPitch, vel);
             }
             else if (msg.isNoteOff())
             {
                 const int note = msg.getNoteNumber();
+                if (note >= 0 && note < 128)
+                    heldNotes[static_cast<size_t> (note)] = false;
+
                 for (int i = 0; i < kMaxVoices; ++i)
                 {
                     if (voices[static_cast<size_t> (i)].isActive()
@@ -664,23 +684,10 @@ namespace WinepressDSP
                         voices[static_cast<size_t> (i)].noteOff();
                     }
                 }
-            }
-            else if (msg.isPitchWheel())
-            {
-                const int wheelPos = msg.getPitchWheelValue();
-                const float norm = (wheelPos >= 8192)
-                                 ? static_cast<float> (wheelPos - 8192) / 8191.0f
-                                 : static_cast<float> (wheelPos - 8192) / 8192.0f;
-                pitchBendTarget = juce::jlimit (-1.0f, 1.0f, norm) * 2.0f;
-            }
-            else if (msg.isAllNotesOff() || msg.isAllSoundOff())
-            {
-                pitchBendTarget = 0.0f;
-                for (auto& v : voices)
-                    v.reset();
+                heldNotes.fill (false);
+                lastPlayedMidi = -1.0f;
             }
         }
-
         void renderSample (const GlobalParams& p,
                            const WinepressTuning::MicrotuningEngine& tuning,
                            float& outL, float& outR)
@@ -785,6 +792,8 @@ namespace WinepressDSP
         std::array<DirtyLFO, 2> lfos;
         std::array<float, 4> nodeSlewStates {};
         std::array<WinepressVoice, kMaxVoices> voices;
+        float lastPlayedMidi = -1.0f;
+        std::array<bool, 128> heldNotes {};
 
         float processPowerTubeChannel (float x, float railCeiling, float starvation,
                                        float& xfmrMem, float& dcIn, float& dcOut) const
