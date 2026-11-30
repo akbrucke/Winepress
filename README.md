@@ -41,7 +41,7 @@ Clicking MATRIX in the top header flips the center display from the dual-trace o
 
 ## Microtuning Support
 
-Winepress includes native microtuning support via direct Scala (.scl and .kbm) file loading and real-time ODDSound MTS-ESP client integration. Accessible from the expandable calibration drawer, you can import custom scale definitions and keyboard mappings—complete with unmapped-key filtering and XML preset state saving—or toggle MTS-ESP to lock automatically onto a session-wide tuning master. Every active voice continuously tracks tuning updates per sample, allowing smooth, real-time pitch morphing across sustained chords without retriggering envelopes or losing Winepress's per-voice analog tolerance and voltage-starved pitch drift.  
+Winepress includes native microtuning support via direct Scala (.scl and .kbm) file loading and real-time ODDSound MTS-ESP client integration. Accessible from the expandable calibration drawer, you can import custom scale definitions and keyboard mappings - complete with unmapped-key filtering and XML preset state saving - or toggle MTS-ESP to lock automatically onto a session-wide tuning master. Every active voice continuously tracks tuning updates per sample, allowing smooth, real-time pitch morphing across sustained chords without retriggering envelopes or losing Winepress's per-voice analog tolerance and voltage-starved pitch drift.  
 
 ## Screenshots
 Winepress also has a "White Wine" light mode theme that you can toggle by clicking the logo.  
@@ -121,5 +121,5 @@ On Linux, this would be: `~/.vst3`
 
 ## Changelog  
 
-WINEPRESS V0.9.0 (November 29, 2026)  
+WINEPRESS V1.0.0 (November 29, 2026)  
 -Released
