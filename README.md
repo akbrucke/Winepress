@@ -3,7 +3,7 @@ VST3 8 or 16-voice custom analog-modeled tube-driven polyphonic synthesizer, vib
 
 ## Overview & Design Philosophy  
 
-Winepress is an 8- or 16-voice polyphonic synthesizer modeled around vintage thermionic vacuum tube circuits, passive capacitor envelopes, and an interactive high-voltage power supply. Rather than treating each voice as an isolated mathematical oscillator, every active voice in Winepress draws current from a shared 5U4GB tube-rectified B+ voltage rail fed by a front-panel AC-X line transformer.  
+Winepress is an 8 or 16-voice polyphonic synthesizer modeled around vintage vacuum tube circuits, passive capacitor envelopes, and an interactive high-voltage power supply. Rather than treating each voice as an isolated mathematical oscillator, every active voice in Winepress draws current from a shared 5U4GB tube-rectified B+ voltage rail fed by the front-panel AC-X line transformer.  
 
 When dense chords are played, high current draw causes the B+ rail to sag dynamically, gently compressing headroom, shifting triode grid bias, slowing capacitor slew rates, and introducing subtle 120 Hz full-wave rectifier ripple. Paired with per-voice passive component tolerances, continuous waveform morphing, noisy LFOs, and per-node CV slew, Winepress naturally produces living harmonic movement even before external modulation is applied.  
 
@@ -37,7 +37,7 @@ The B+ Power section and expandable MORE calibration drawer govern the global el
 
 ## Dirty LFOs & CV-Slew Modulation Matrix
 
-Clicking MATRIX in the top header flips the center display from the dual-trace oscilloscope to two ACX-coupled noisy LFOs feeding four independent modulation routing nodes.  
+Clicking MATRIX in the top header flips the center display from the dual-trace oscilloscope to two ACX-coupled noisy LFOs, feeding four independent modulation routing nodes.  
 
 ## Screenshots
 
