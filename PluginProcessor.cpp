@@ -28,7 +28,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "masterGain", 1 }, "Master",
-        juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), -4.0f, "dB"));
+        juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), 0.0f, "dB"));
+
+    // Oscillator Enable Toggles
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "osc1On", 1 }, "Osc 1 Enable", true));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "osc2On", 1 }, "Osc 2 Enable", true));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "subOn", 1 }, "Sub Enable", true));
 
     // Oscillator 1
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
@@ -41,7 +51,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "osc1Level", 1 }, "Osc 1 Level",
-        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 85.0f, "%"));
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, "%"));
 
     // Oscillator 2 + Sub
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
@@ -62,7 +72,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "osc2Level", 1 }, "Osc 2 Level",
-        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 80.0f, "%"));
+        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, "%"));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "subLevel", 1 }, "Sub Level",
@@ -218,15 +228,19 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     p.glideTime      = apvts.getRawParameterValue ("glide")->load();
     p.masterGainDb   = apvts.getRawParameterValue ("masterGain")->load();
 
+    p.osc1On         = apvts.getRawParameterValue ("osc1On")->load() > 0.5f;
     p.osc1Shape      = apvts.getRawParameterValue ("osc1Shape")->load() * 0.01f;
     p.osc1Bias       = apvts.getRawParameterValue ("osc1Bias")->load() * 0.01f;
     p.osc1Level      = apvts.getRawParameterValue ("osc1Level")->load() * 0.01f;
 
+    p.osc2On         = apvts.getRawParameterValue ("osc2On")->load() > 0.5f;
     p.osc2Shape      = apvts.getRawParameterValue ("osc2Shape")->load() * 0.01f;
     p.osc2Semi       = apvts.getRawParameterValue ("osc2Semi")->load();
     p.osc2Detune     = apvts.getRawParameterValue ("osc2Detune")->load();
     p.osc2Bias       = apvts.getRawParameterValue ("osc2Bias")->load() * 0.01f;
     p.osc2Level      = apvts.getRawParameterValue ("osc2Level")->load() * 0.01f;
+
+    p.subOn          = apvts.getRawParameterValue ("subOn")->load() > 0.5f;
     p.subLevel       = apvts.getRawParameterValue ("subLevel")->load() * 0.01f;
 
     p.filter24dB     = apvts.getRawParameterValue ("filterSlope")->load() > 0.5f;

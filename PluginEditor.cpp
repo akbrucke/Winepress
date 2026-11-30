@@ -17,16 +17,16 @@ namespace WinepressThemes
     };
 
     static const WinepressThemeColors kWhiteWineTheme {
-        /* bgCanvas        */ juce::Colour::fromString ("FFF3EFE6"), // Warm Sauvignon Vellum
-        /* panelCard       */ juce::Colour::fromString ("FFE8E2D4"), // Aged Parchment Card
-        /* drawerCard      */ juce::Colour::fromString ("FFDFD8C7"), // Cellar Oak Drawer
-        /* borderLine      */ juce::Colour::fromString ("FFBFC3B0"), // Sage Vine Border
-        /* scopeGrid       */ juce::Colour::fromString ("FFD5D8C7"), // Pale Grape Grid
-        /* textPrimary     */ juce::Colour::fromString ("FF1E241C"), // Deep Vineyard Slate
-        /* textMuted       */ juce::Colour::fromString ("FF5C6558"), // Muted Olive Slate
-        /* accentDeep      */ juce::Colour::fromString ("FF386628"), // Deep Vine Leaf
-        /* accentPrimary   */ juce::Colour::fromString ("FF4E8537"), // Green Grape / Verjus
-        /* accentSecondary */ juce::Colour::fromString ("FFB87A24")  // Warm Chardonnay Gold
+        /* bgCanvas        */ juce::Colour::fromString ("FFF3EFE6"),
+        /* panelCard       */ juce::Colour::fromString ("FFE8E2D4"),
+        /* drawerCard      */ juce::Colour::fromString ("FFDFD8C7"),
+        /* borderLine      */ juce::Colour::fromString ("FFBFC3B0"),
+        /* scopeGrid       */ juce::Colour::fromString ("FFD5D8C7"),
+        /* textPrimary     */ juce::Colour::fromString ("FF1E241C"),
+        /* textMuted       */ juce::Colour::fromString ("FF5C6558"),
+        /* accentDeep      */ juce::Colour::fromString ("FF386628"),
+        /* accentPrimary   */ juce::Colour::fromString ("FF4E8537"),
+        /* accentSecondary */ juce::Colour::fromString ("FFB87A24")
     };
 
     static bool gUseWhiteWine = false;
@@ -303,6 +303,48 @@ void WinepressKnob::resized()
 }
 
 //==============================================================================
+WinepressOscToggle::WinepressOscToggle (const juce::String& labelText)
+    : juce::ToggleButton (labelText)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void WinepressOscToggle::paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool)
+{
+    const auto& t = WinepressThemes::getCurrent();
+    const bool on = getToggleState();
+    auto bounds = getLocalBounds().toFloat();
+
+    constexpr float circleD = 15.0f;
+    const float circleX = bounds.getX() + 2.0f;
+    const float circleY = bounds.getCentreY() - circleD * 0.5f;
+    juce::Rectangle<float> dot (circleX, circleY, circleD, circleD);
+
+    // Outer recessed bezel
+    g.setColour (t.bgCanvas);
+    g.fillEllipse (dot);
+    g.setColour (on ? t.accentPrimary
+                    : (shouldDrawButtonAsHighlighted ? t.textMuted
+                                                     : (WinepressThemes::isWhiteWine() ? t.borderLine.darker (0.12f) : t.borderLine.brighter (0.22f))));
+    g.drawEllipse (dot, 1.3f);
+
+    // Illuminated inner circular indicator
+    if (on)
+    {
+        g.setColour (t.accentPrimary.withAlpha (0.28f));
+        g.fillEllipse (dot.reduced (1.5f));
+        g.setColour (t.accentPrimary);
+        g.fillEllipse (dot.reduced (3.8f));
+    }
+
+    // Label right next to circle
+    auto textRect = bounds.withTrimmedLeft (circleD + 7.0f);
+    g.setColour (on ? t.textPrimary : t.textMuted);
+    g.setFont (WinepressLookAndFeel::getInterFont (10.5f, true));
+    g.drawText (getButtonText(), textRect, juce::Justification::centredLeft);
+}
+
+//==============================================================================
 WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProcessor& p)
     : AudioProcessorEditor (&p),
       audioProcessor (p),
@@ -371,6 +413,14 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
     }
     refreshPresetSelector();
 
+    // Oscillator Mute/Enable Circular Switches
+    osc1OnAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "osc1On", osc1Toggle);
+    osc2OnAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "osc2On", osc2Toggle);
+    subOnAttachment  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "subOn",  subToggle);
+    addAndMakeVisible (osc1Toggle);
+    addAndMakeVisible (osc2Toggle);
+    addAndMakeVisible (subToggle);
+
     filterSlopeSelector.addItemList ({ "12 dB", "24 dB" }, 1);
     filterSlopeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
         p.apvts, "filterSlope", filterSlopeSelector);
@@ -385,9 +435,6 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
     {
         addAndMakeVisible (k);
     }
-
-    for (auto* trim : { &spreadKnob, &toleranceKnob, &sagKnob })
-        addChildComponent (trim);
 
     // Morphed Matrix Card Controls (LFO 1 & 2 + 4 CV-Slew Nodes)
     const juce::StringArray syncDivs { "1/1", "1/2", "1/4D", "1/4", "1/8D", "1/8", "1/8T", "1/16" };
@@ -467,7 +514,7 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
 
     setResizable (true, true);
     setResizeLimits (980, 580, 1680, 1040);
-    setSize (1180, 690);
+    setSize (980, 580);
 
     startTimerHz (60);
 }
@@ -652,7 +699,6 @@ void WinepressAudioProcessorEditor::resized()
 
     bounds.removeFromTop (10);
 
-    // Taller, unconstrained Bottom Calibration Drawer
     if (isDrawerOpen)
     {
         drawerArea = bounds.removeFromBottom (116);
@@ -735,7 +781,22 @@ void WinepressAudioProcessorEditor::resized()
     bottomRow.removeFromLeft (10);
     envArea = bottomRow.removeFromLeft (static_cast<int> (bw * 0.42f));
     bottomRow.removeFromLeft (10);
-    powerArea = bottomRow;
+
+    // Bottom-Right Split Column: Top Oscillator Switches Card + Bottom B+ Power Card
+    auto rightCol = bottomRow;
+    oscSwitchArea = rightCol.removeFromTop (52);
+    rightCol.removeFromTop (8);
+    powerArea = rightCol;
+
+    // Oscillator On/Off Circular Toggles
+    {
+        auto b = oscSwitchArea.reduced (10, 5);
+        b.removeFromTop (16);
+        const int colW = b.getWidth() / 3;
+        osc1Toggle.setBounds (b.removeFromLeft (colW).withSizeKeepingCentre (36, 20));
+        osc2Toggle.setBounds (b.removeFromLeft (colW).withSizeKeepingCentre (36, 20));
+        subToggle.setBounds  (b.withSizeKeepingCentre (48, 20));
+    }
 
     // Filter
     {
@@ -772,8 +833,8 @@ void WinepressAudioProcessorEditor::resized()
 
     // Power / AC-X / Master
     {
-        auto b = powerArea.reduced (10, 8);
-        b.removeFromTop (22);
+        auto b = powerArea.reduced (10, 6);
+        b.removeFromTop (18);
         const int kw = b.getWidth() / 3;
         acxKnob.setBounds    (b.removeFromLeft (kw).reduced (2));
         glideKnob.setBounds  (b.removeFromLeft (kw).reduced (2));
@@ -862,6 +923,7 @@ void WinepressAudioProcessorEditor::paint (juce::Graphics& g)
     drawCardFrame (g, osc2Area, "OSCILLATOR 2 + SUB");
     drawCardFrame (g, filterArea, "ZDF LADDER FILTER");
     drawCardFrame (g, envArea, "CAPACITOR ENVELOPES");
+    drawCardFrame (g, oscSwitchArea, "OSCILLATORS");
     drawCardFrame (g, powerArea, "B+ POWER");
 
     // Envelope Row Labels

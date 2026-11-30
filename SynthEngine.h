@@ -47,14 +47,17 @@ namespace WinepressDSP
     {
         int   voiceLimit      = 8;
         float variacVolts     = 120.0f;
+        bool  osc1On          = true;
         float osc1Shape       = 0.5f;
         float osc1Bias        = 0.15f;
         float osc1Level       = 0.8f;
+        bool  osc2On          = true;
         float osc2Shape       = 0.5f;
         float osc2Semi        = 0.0f;
         float osc2Detune      = 6.0f;
         float osc2Bias        = 0.15f;
         float osc2Level       = 0.8f;
+        bool  subOn           = true;
         float subLevel        = 0.25f;
         float filterCutoff    = 1800.0f;
         float filterRes       = 0.25f;
@@ -426,18 +429,19 @@ namespace WinepressDSP
             const float shape1 = juce::jlimit (0.0f, 1.0f, p.osc1Shape + mod.vals[DestOsc1Shape]);
             const float shape2 = juce::jlimit (0.0f, 1.0f, p.osc2Shape + mod.vals[DestOsc2Shape]);
 
-            const float raw1 = generateMorphWave (phase1, dt1, shape1);
-            const float raw2 = generateMorphWave (phase2, dt2, shape2);
-            const float sub  = (subPhase < 0.5f ? 1.0f : -1.0f) - polyBlep (subPhase, dt1 * 0.5f)
-                             + polyBlep (std::fmod (subPhase + 0.5f, 1.0f), dt1 * 0.5f);
+            const float raw1 = p.osc1On ? generateMorphWave (phase1, dt1, shape1) : 0.0f;
+            const float raw2 = p.osc2On ? generateMorphWave (phase2, dt2, shape2) : 0.0f;
+            const float sub  = p.subOn  ? ((subPhase < 0.5f ? 1.0f : -1.0f) - polyBlep (subPhase, dt1 * 0.5f)
+                                         + polyBlep (std::fmod (subPhase + 0.5f, 1.0f), dt1 * 0.5f))
+                                        : 0.0f;
 
             const float railHeadroom = juce::jlimit (0.45f, 1.0f, bPlusNorm + rippleVolts * 0.5f);
             const float sagBiasShift = (1.0f - railHeadroom) * 0.25f;
             const float bias1 = juce::jlimit (-1.0f, 1.0f, p.osc1Bias + tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc1Bias]);
             const float bias2 = juce::jlimit (-1.0f, 1.0f, p.osc2Bias - tol.biasOffset * tolNorm + sagBiasShift + mod.vals[DestOsc2Bias]);
 
-            const float tube1 = shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom);
-            const float tube2 = shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom);
+            const float tube1 = p.osc1On ? shapeTriode (raw1 * p.osc1Level, bias1, railHeadroom) : 0.0f;
+            const float tube2 = p.osc2On ? shapeTriode (raw2 * p.osc2Level, bias2, railHeadroom) : 0.0f;
 
             const float rawMix = (tube1 + tube2 + sub * p.subLevel * 0.65f) * 0.42f;
             const float millerHz = 11500.0f - starvation * 4800.0f;
@@ -644,11 +648,11 @@ namespace WinepressDSP
             }
             else if (msg.isPitchWheel())
             {
-                const int wheelPos = msg.getPitchWheelValue(); // 0..16383, center = 8192
+                const int wheelPos = msg.getPitchWheelValue();
                 const float norm = (wheelPos >= 8192)
                                  ? static_cast<float> (wheelPos - 8192) / 8191.0f
                                  : static_cast<float> (wheelPos - 8192) / 8192.0f;
-                pitchBendTarget = juce::jlimit (-1.0f, 1.0f, norm) * 2.0f; // +/- 2 semitones
+                pitchBendTarget = juce::jlimit (-1.0f, 1.0f, norm) * 2.0f;
             }
             else if (msg.isAllNotesOff() || msg.isAllSoundOff())
             {

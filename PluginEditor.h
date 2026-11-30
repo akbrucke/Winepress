@@ -93,6 +93,13 @@ private:
     void updateValueText();
 };
 
+class WinepressOscToggle : public juce::ToggleButton
+{
+public:
+    explicit WinepressOscToggle (const juce::String& labelText);
+    void paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
+};
+
 class WinepressAudioProcessorEditor : public juce::AudioProcessorEditor,
                                       private juce::Timer
 {
@@ -123,7 +130,15 @@ private:
     bool isDrawerOpen = false;
     bool isMatrixView = false;
 
-    // Top-Right Power & Master
+    // Oscillator Enable Toggles (Top-Right Sub-Card)
+    WinepressOscToggle osc1Toggle { "1" };
+    WinepressOscToggle osc2Toggle { "2" };
+    WinepressOscToggle subToggle  { "SUB" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> osc1OnAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> osc2OnAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> subOnAttachment;
+
+    // Bottom-Right Power & Master
     WinepressKnob acxKnob;
     WinepressKnob glideKnob;
     WinepressKnob masterKnob;
@@ -196,6 +211,7 @@ private:
     juce::Rectangle<int> centerCardArea;
     juce::Rectangle<int> filterArea;
     juce::Rectangle<int> envArea;
+    juce::Rectangle<int> oscSwitchArea;
     juce::Rectangle<int> powerArea;
     juce::Rectangle<int> drawerArea;
 
