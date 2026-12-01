@@ -11,6 +11,7 @@ Winepress is an 8 or 16-voice polyphonic synthesizer designed to squeeze the mos
 
 When dense chords are played, high current draw causes the B+ rail to sag dynamically, gently compressing headroom, shifting triode grid bias, slowing capacitor slew rates, and introducing subtle 120 Hz full-wave rectifier ripple. Paired with per-voice passive component tolerances, continuous waveform morphing, noisy LFOs, and per-node CV slew, Winepress naturally produces living harmonic movement even before external modulation is applied.  
 
+Audio samples can be heard [**here.**](https://samply.app/p/CW9pcaPl5PbUUSlQi1RZ?si=ZNlMnK9YXVcDfxra15bapXF2FXi2)  
 ## Per-Voice & Global Signal Flow  
 
 Each voice generates two continuous-morph oscillators and a sub-oscillator, drives them through asymmetric triode grid-conduction stages, filters the summed signal through a zero-delay-feedback (ZDF) transistor ladder filter, and shapes amplitude through a capacitor-coupled VCA before summing into the shared stereo power-tube output stage.  
