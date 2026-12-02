@@ -30,6 +30,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
         juce::ParameterID { "masterGain", 1 }, "Master",
         juce::NormalisableRange<float> (-24.0f, 6.0f, 0.1f), -4.0f, "dB"));
 
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "outputVoicing", 1 }, "Output Voicing", juce::StringArray { "New", "Aged" }, 0));
+
     // Oscillator Enable Toggles
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "osc1On", 1 }, "Osc 1 Enable", true));
@@ -269,6 +272,8 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     p.rectifierSagPct = apvts.getRawParameterValue ("rectifierSag")->load();
 
     p.hostBpm = 120.0;
+    p.masterGainDb   = apvts.getRawParameterValue ("masterGain")->load();
+    p.agedVoicing    = apvts.getRawParameterValue ("outputVoicing")->load() > 0.5f;
     if (auto* ph = getPlayHead())
     {
         if (auto pos = ph->getPosition())
@@ -315,7 +320,7 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         }
 
         synthEngine.processOutputBlock (outL + startSample, outR + startSample,
-                                        railBuf + startSample, p.variacVolts, sliceLen);
+                                     railBuf + startSample, p.variacVolts, p.agedVoicing, sliceLen);
 
         for (int s = startSample; s < endSample; ++s)
         {

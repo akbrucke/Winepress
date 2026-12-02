@@ -16,6 +16,20 @@
   <PARAM id="fltRelease" value="0.4350000023841858"/>
   <PARAM id="fltSustain" value="40.0"/>
   <PARAM id="glide" value="0.01500000059604645"/>
+  <PARAM id="masterGain" value="4.30000114440918"/>
+  <PARAM id="osc1Bias" value="70.5"/>
+  <PARAM id="osc1Level" value="100.0"/>
+  <PARAM id="osc1Shape" value="30.0"/>
+  <PARAM id="osc2Bias" value="36.5"/>
+  <PARAM id="osc2Detune" value="13.90000152587891"/>
+  <PARAM id="osc2Level" value="100.0"/>
+  <PARAM id="osc2Semi" value="0.0"/>
+  <PARAM id="osc2Shape" value="55.0"/>
+  <PARAM id="rectifierSag" value="37.0"/>
+  <PARAM id="subLevel" value="40.0"/>
+  <PARAM id="variac" value="87.0"/>
+  <PARAM id="voiceMode" value="0.0"/>
+  <PARAM id="voiceSpread" value="73.0"/>
   <PARAM id="lfo1Noise" value="75.5"/>
   <PARAM id="lfo1Rate" value="0.6899999976158142"/>
   <PARAM id="lfo1Shape" value="87.5"/>
@@ -26,7 +40,6 @@
   <PARAM id="lfo2Shape" value="32.5"/>
   <PARAM id="lfo2Sync" value="1.0"/>
   <PARAM id="lfo2SyncDiv" value="4.0"/>
-  <PARAM id="masterGain" value="6.0"/>
   <PARAM id="mod1ADepth" value="68.0"/>
   <PARAM id="mod1ADest" value="8.0"/>
   <PARAM id="mod1ASlew" value="157.0"/>
@@ -39,24 +52,37 @@
   <PARAM id="mod2BDepth" value="36.5"/>
   <PARAM id="mod2BDest" value="7.0"/>
   <PARAM id="mod2BSlew" value="65.5"/>
-  <PARAM id="osc1Bias" value="70.5"/>
-  <PARAM id="osc1Level" value="100.0"/>
-  <PARAM id="osc1On" value="1.0"/>
-  <PARAM id="osc1Shape" value="30.0"/>
-  <PARAM id="osc2Bias" value="36.5"/>
-  <PARAM id="osc2Detune" value="13.90000152587891"/>
-  <PARAM id="osc2Level" value="100.0"/>
-  <PARAM id="osc2On" value="1.0"/>
-  <PARAM id="osc2Semi" value="0.0"/>
-  <PARAM id="osc2Shape" value="55.0"/>
-  <PARAM id="rectifierSag" value="37.0"/>
-  <PARAM id="subLevel" value="40.0"/>
-  <PARAM id="subOn" value="1.0"/>
-  <PARAM id="variac" value="87.0"/>
-  <PARAM id="voiceMode" value="0.0"/>
-  <PARAM id="voiceSpread" value="73.0"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="pelog_5" kbmName="Default (A4=440)">
+    <SCL_DATA/>
+  </MICROTUNING>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
   <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
   <PARAM id="osc1Drive" value="0.0"/>
+  <PARAM id="osc1On" value="1.0"/>
+  <PARAM id="osc2On" value="1.0"/>
+  <PARAM id="subOn" value="1.0"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
+  <PARAM id="outputVoicing" value="0.0"/>
   <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
   <MICROTUNING mtsEnabled="1" sclName="12-TET" kbmName="Default (A4=440)"/>
 </PARAMETERS>
