@@ -1,11 +1,11 @@
 [Setup]
 AppName=Winepress
-AppVersion=1.1.0
+AppVersion=2.0.0
 AppPublisher=Hanging Puppet Audio
 DefaultDirName={autopf64}\Hanging Puppet Audio\Winepress
 DefaultGroupName=Hanging Puppet Audio\Winepress
 OutputDir=..\installer_out
-OutputBaseFilename=Winepress-1.1.0-Windows-Setup
+OutputBaseFilename=Winepress-2.0.0-Windows-Setup
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2
@@ -24,7 +24,7 @@ Source: "..\build\Winepress_artefacts\Release\VST3\Winepress.vst3\*"; DestDir: "
 Source: "..\Presets\*.xml"; DestDir: "{userdocs}\VST3 Presets\Hanging Puppet Audio\Winepress"; Components: presets; Flags: onlyifdoesntexist
 
 ; User Manual -> Program Files\Hanging Puppet Audio\Winepress
-Source: "..\docs\Winepress User Manual.pdf"; DestDir: "{app}"; Components: docs; Flags: ignoreversion
+Source: "..\docs\Winepress v2.0.0 User Manual.pdf"; DestDir: "{app}"; Components: docs; Flags: ignoreversion
 
 [Run]
-Filename: "{app}\Winepress User Manual.pdf"; Description: "Open User Manual"; Components: docs; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\Winepress v2.0.0 User Manual.pdf"; Description: "Open User Manual"; Components: docs; Flags: postinstall shellexec skipifsilent unchecked
