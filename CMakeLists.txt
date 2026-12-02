@@ -11,7 +11,15 @@ FetchContent_Declare(
     GIT_TAG        9.0.5
     GIT_SHALLOW    TRUE
 )
-FetchContent_MakeAvailable(JUCE)
+
+FetchContent_Declare(
+    chowdsp_wdf
+    GIT_REPOSITORY https://github.com/Chowdhury-DSP/chowdsp_wdf.git
+    GIT_TAG        main
+    GIT_SHALLOW    TRUE
+)
+
+FetchContent_MakeAvailable(JUCE chowdsp_wdf)
 
 juce_add_plugin(Winepress
     COMPANY_NAME "Hanging Puppet Audio"
@@ -56,6 +64,7 @@ target_compile_definitions(Winepress PUBLIC
 
 target_link_libraries(Winepress PRIVATE
     PluginAssets
+    chowdsp::chowdsp_wdf
     juce::juce_audio_utils
     juce::juce_dsp
 PUBLIC
