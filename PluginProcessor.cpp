@@ -198,10 +198,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout WinepressAudioProcessor::cre
     return { params.begin(), params.end() };
 }
 
-void WinepressAudioProcessor::prepareToPlay (double sampleRate, int)
+void WinepressAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
-    synthEngine.prepare (sampleRate);
+    synthEngine.prepare (sampleRate, std::max (64, samplesPerBlock));
     for (int i = 0; i < kScopeSize; ++i)
     {
         scopeL[static_cast<size_t> (i)].store (0.0f);
@@ -297,48 +297,53 @@ void WinepressAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 
     float* outL = buffer.getWritePointer (0);
     float* outR = buffer.getWritePointer (1);
+    float* railBuf = synthEngine.getRailBufferData (numSamples);
+
+    auto renderSubSlice = [&] (int startSample, int endSample)
+    {
+        const int sliceLen = endSample - startSample;
+        if (sliceLen <= 0)
+            return;
+
+        for (int s = startSample; s < endSample; ++s)
+        {
+            float sL = 0.0f, sR = 0.0f, rail = 1.0f;
+            synthEngine.renderPreOutputSample (p, microtuning, sL, sR, rail);
+            outL[s]    = sL;
+            outR[s]    = sR;
+            railBuf[s] = rail;
+        }
+
+        synthEngine.processOutputBlock (outL + startSample, outR + startSample,
+                                        railBuf + startSample, p.variacVolts, sliceLen);
+
+        for (int s = startSample; s < endSample; ++s)
+        {
+            if (++scopeDecimator >= 4)
+            {
+                scopeDecimator = 0;
+                const int w = scopeWritePos.load (std::memory_order_relaxed);
+                scopeL[static_cast<size_t> (w)].store (outL[s], std::memory_order_relaxed);
+                scopeR[static_cast<size_t> (w)].store (outR[s], std::memory_order_relaxed);
+                scopeWritePos.store ((w + 1) % kScopeSize, std::memory_order_relaxed);
+            }
+        }
+    };
 
     int currentSample = 0;
     for (const auto metadata : midiMessages)
     {
         const int msgSample = juce::jlimit (0, numSamples, metadata.samplePosition);
-        while (currentSample < msgSample)
+        if (msgSample > currentSample)
         {
-            float sL = 0.0f, sR = 0.0f;
-            synthEngine.renderSample (p, microtuning, sL, sR);
-            outL[currentSample] = sL;
-            outR[currentSample] = sR;
-
-            if (++scopeDecimator >= 4)
-            {
-                scopeDecimator = 0;
-                const int w = scopeWritePos.load (std::memory_order_relaxed);
-                scopeL[static_cast<size_t> (w)].store (sL, std::memory_order_relaxed);
-                scopeR[static_cast<size_t> (w)].store (sR, std::memory_order_relaxed);
-                scopeWritePos.store ((w + 1) % kScopeSize, std::memory_order_relaxed);
-            }
-            ++currentSample;
+            renderSubSlice (currentSample, msgSample);
+            currentSample = msgSample;
         }
         synthEngine.handleMidiMessage (metadata.getMessage(), microtuning, p.voiceLimit, p.glideTime);
     }
 
-    while (currentSample < numSamples)
-    {
-        float sL = 0.0f, sR = 0.0f;
-        synthEngine.renderSample (p, microtuning, sL, sR);
-        outL[currentSample] = sL;
-        outR[currentSample] = sR;
-
-        if (++scopeDecimator >= 4)
-        {
-            scopeDecimator = 0;
-            const int w = scopeWritePos.load (std::memory_order_relaxed);
-            scopeL[static_cast<size_t> (w)].store (sL, std::memory_order_relaxed);
-            scopeR[static_cast<size_t> (w)].store (sR, std::memory_order_relaxed);
-            scopeWritePos.store ((w + 1) % kScopeSize, std::memory_order_relaxed);
-        }
-        ++currentSample;
-    }
+    if (currentSample < numSamples)
+        renderSubSlice (currentSample, numSamples);
 
     const float peak = std::max (buffer.getMagnitude (0, 0, numSamples), buffer.getMagnitude (1, 0, numSamples));
     meterOutDb.store (juce::Decibels::gainToDecibels (peak, -100.0f));
