@@ -74,6 +74,7 @@ namespace WinepressDSP
         float tolerancePct    = 35.0f;
         float rectifierSagPct = 40.0f;
         float masterGainDb    = -4.0f;
+        bool  agedVoicing     = false;
         double hostBpm        = 120.0;
 
         std::array<LfoParams, 2>     lfos {};
@@ -808,7 +809,7 @@ namespace WinepressDSP
         }
 
         void processBlock (float* left, float* right,
-                           const float* railCeilings, float starvation, int numSamples)
+                        const float* railCeilings, float starvation, bool agedVoicing, int numSamples)
         {
             if (numSamples <= 0)
                 return;
@@ -830,7 +831,9 @@ namespace WinepressDSP
                     st.lastInductance = indH;
                 }
 
-                const float lpCoeff = st.lpCoeffNominal + starvation * (st.lpCoeffStarved - st.lpCoeffNominal);
+                const float lpCoeff = agedVoicing
+                                    ? (st.lpCoeffNominal + starvation * (st.lpCoeffStarved - st.lpCoeffNominal))
+                                    : 1.0f;
 
                 for (int i = 0; i < numSamples; ++i)
                 {
@@ -1115,10 +1118,10 @@ namespace WinepressDSP
         }
 
         void processOutputBlock (float* left, float* right,
-                                 const float* railCeilings, float variacVolts, int numSamples)
+                              const float* railCeilings, float variacVolts, bool agedVoicing, int numSamples)
         {
             const float starvation = juce::jlimit (0.0f, 1.0f, (120.0f - variacVolts) / 55.0f);
-            outputStage.processBlock (left, right, railCeilings, starvation, numSamples);
+            outputStage.processBlock (left, right, railCeilings, starvation, agedVoicing, numSamples);
         }
 
         float* getRailBufferData (int requiredSamples) noexcept

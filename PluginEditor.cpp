@@ -465,9 +465,20 @@ void WinepressKnob::paint (juce::Graphics&) {}
 void WinepressKnob::resized()
 {
     auto b = getLocalBounds();
-    nameLabel.setBounds (b.removeFromTop (compact ? 13 : 15));
-    valueLabel.setBounds (b.removeFromBottom (compact ? 14 : 16));
-    slider.setBounds (b.reduced (compact ? 0 : 1));
+    const int nameH = compact ? 13 : 15;
+    const int valH  = compact ? 14 : 16;
+    const int pad   = compact ? 0 : 1;
+
+    const int availW   = std::max (12, b.getWidth() - pad * 2);
+    const int availH   = std::max (12, b.getHeight() - nameH - valH - pad * 2);
+    const int knobSize = std::min (availW, availH);
+
+    const int totalH = nameH + knobSize + valH;
+    auto stack = b.withSizeKeepingCentre (b.getWidth(), std::min (b.getHeight(), totalH));
+
+    nameLabel.setBounds  (stack.removeFromTop (nameH));
+    valueLabel.setBounds (stack.removeFromBottom (valH));
+    slider.setBounds     (stack.withSizeKeepingCentre (knobSize, knobSize));
 }
 
 //==============================================================================
@@ -592,6 +603,11 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
         p.apvts, "filterSlope", filterSlopeSelector);
     addAndMakeVisible (filterSlopeSelector);
 
+    voicingSelector.addItemList ({ "New", "Aged" }, 1);
+    voicingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        p.apvts, "outputVoicing", voicingSelector);
+    addAndMakeVisible (voicingSelector);
+
     for (auto* k : { &acxKnob, &glideKnob, &masterKnob,
                      &osc1ShapeKnob, &osc1BiasKnob, &osc1LevelKnob, &osc1DriveKnob,
                      &osc2ShapeKnob, &osc2SemiKnob, &osc2DetuneKnob, &osc2BiasKnob, &osc2LevelKnob, &subLevelKnob,
@@ -680,9 +696,21 @@ WinepressAudioProcessorEditor::WinepressAudioProcessorEditor (WinepressAudioProc
                                                BinaryData::WinepressLogo_svgSize);
     applyThemeToAllControls();
 
+    isDrawerOpen = audioProcessor.isDrawerOpen;
+    drawerToggleBtn.setToggleState (isDrawerOpen, juce::dontSendNotification);
+    for (auto* trim : std::initializer_list<juce::Component*> {
+            &spreadKnob, &toleranceKnob, &sagKnob,
+            &loadSclBtn, &loadKbmBtn, &mtsToggleBtn, &resetTuningBtn })
+    {
+        trim->setVisible (isDrawerOpen);
+    }
+
+    constexpr int drawerDelta = 126;
+    const int initH = isDrawerOpen ? (580 + drawerDelta) : 580;
+
     setResizable (true, true);
-    setResizeLimits (980, 580, 1680, 1040);
-    setSize (980, 580);
+    setResizeLimits (980, initH, 1680, 1040 + (isDrawerOpen ? drawerDelta : 0));
+    setSize (980, initH);
 
     startTimerHz (60);
 }
@@ -727,6 +755,7 @@ void WinepressAudioProcessorEditor::applyThemeToAllControls()
     presetSelector.lookAndFeelChanged();
     voiceModeSelector.lookAndFeelChanged();
     filterSlopeSelector.lookAndFeelChanged();
+    voicingSelector.lookAndFeelChanged();
     sendLookAndFeelChange();
     repaint();
 }
@@ -768,6 +797,8 @@ void WinepressAudioProcessorEditor::toggleDrawer()
         return;
 
     isDrawerOpen = newState;
+    audioProcessor.isDrawerOpen = newState;
+
     for (auto* trim : std::initializer_list<juce::Component*> {
              &spreadKnob, &toleranceKnob, &sagKnob,
              &loadSclBtn, &loadKbmBtn, &mtsToggleBtn, &resetTuningBtn })
@@ -776,18 +807,20 @@ void WinepressAudioProcessorEditor::toggleDrawer()
     }
 
     constexpr int drawerDelta = 126;
-    const int curW = getWidth();
+    const int curW = std::max (980, getWidth());
     const int curH = getHeight();
 
     if (isDrawerOpen)
     {
+        const int targetH = std::max (580 + drawerDelta, curH + drawerDelta);
+        setSize (curW, targetH);
         setResizeLimits (980, 580 + drawerDelta, 1680, 1040 + drawerDelta);
-        setSize (curW, curH + drawerDelta);
     }
     else
     {
+        const int targetH = std::max (580, curH - drawerDelta);
         setResizeLimits (980, 580, 1680, 1040);
-        setSize (curW, std::max (580, curH - drawerDelta));
+        setSize (curW, targetH);
     }
 }
 
@@ -1019,7 +1052,8 @@ void WinepressAudioProcessorEditor::resized()
     // Power / AC-X / Master
     {
         auto b = powerArea.reduced (10, 6);
-        b.removeFromTop (18);
+        auto titleRow = b.removeFromTop (20);
+        voicingSelector.setBounds (titleRow.removeFromRight (66));
         const int kw = b.getWidth() / 3;
         acxKnob.setBounds    (b.removeFromLeft (kw).reduced (2));
         glideKnob.setBounds  (b.removeFromLeft (kw).reduced (2));

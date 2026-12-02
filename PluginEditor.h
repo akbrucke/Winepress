@@ -128,6 +128,8 @@ private:
     WinepressKnob acxKnob;
     WinepressKnob glideKnob;
     WinepressKnob masterKnob;
+    juce::ComboBox voicingSelector;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> voicingAttachment;
 
     // Oscillator 1
     WinepressKnob osc1ShapeKnob;
