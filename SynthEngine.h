@@ -787,6 +787,11 @@ namespace WinepressDSP
             oversampler.initProcessing (static_cast<size_t> (std::max (64, maxBlockSize)));
             oversampler.reset();
 
+            // Precompute transformer winding roll-off coefficients at 8x sample rate
+            // Nominal (120 V): 11.5 kHz | Starved (65 V): 8.5 kHz
+            const float coeffNom     = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 11500.0f / static_cast<float> (osRate));
+            const float coeffStarved = 1.0f - std::exp (-juce::MathConstants<float>::twoPi *  8500.0f / static_cast<float> (osRate));
+
             for (int ch = 0; ch < 2; ++ch)
             {
                 auto& st = channels[static_cast<size_t> (ch)];
@@ -794,6 +799,9 @@ namespace WinepressDSP
                 st.lPrimary.prepare (static_cast<float> (osRate));
                 st.cCoupling.reset();
                 st.lPrimary.reset();
+                st.xfmrLpState    = 0.0f;
+                st.lpCoeffNominal = coeffNom;
+                st.lpCoeffStarved = coeffStarved;
                 st.lastVt         = -1.0f;
                 st.lastInductance = -1.0f;
             }
@@ -822,6 +830,8 @@ namespace WinepressDSP
                     st.lastInductance = indH;
                 }
 
+                const float lpCoeff = st.lpCoeffNominal + starvation * (st.lpCoeffStarved - st.lpCoeffNominal);
+
                 for (int i = 0; i < numSamples; ++i)
                 {
                     const float railCeiling = railCeilings[i];
@@ -835,7 +845,7 @@ namespace WinepressDSP
 
                     const int baseIdx = i * 8;
                     for (int s = 0; s < 8; ++s)
-                        chData[baseIdx + s] = st.tickSample (chData[baseIdx + s], railCeiling, starvation);
+                        chData[baseIdx + s] = st.tickSample (chData[baseIdx + s], railCeiling, starvation, lpCoeff);
                 }
             }
 
@@ -863,10 +873,13 @@ namespace WinepressDSP
             Resistor   rLoad    { 600.0f };
             ParallelLR pXfmr    { lPrimary, rLoad };
 
+            float xfmrLpState    = 0.0f;
+            float lpCoeffNominal = 0.17f;
+            float lpCoeffStarved = 0.13f;
             float lastVt         = -1.0f;
             float lastInductance = -1.0f;
 
-            inline float tickSample (float x, float railCeiling, float starvation) noexcept
+            inline float tickSample (float x, float railCeiling, float starvation, float lpCoeff) noexcept
             {
                 const float gridDrive = (x * 0.45f) / railCeiling;
                 gridDiode.incident (invGrid.reflected() + gridDrive);
@@ -882,7 +895,9 @@ namespace WinepressDSP
                 const float coreSat  = std::tanh (xfmrFlux * (180.0f + starvation * 140.0f)) * (0.045f + starvation * 0.055f);
                 lPrimary.incident (pXfmr.reflected());
 
-                return plateOut - coreSat * railCeiling;
+                const float rawOut = plateOut - coreSat * railCeiling;
+                xfmrLpState += lpCoeff * (rawOut - xfmrLpState);
+                return xfmrLpState;
             }
         };
 
