@@ -31,7 +31,7 @@ public:
             .getChildFile ("Winepress");
        #else
         return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
-            .getChildFile (".vst3")
+            .getChildFile (".clap")
             .getChildFile ("presets")
             .getChildFile ("Hanging Puppet Audio")
             .getChildFile ("Winepress");

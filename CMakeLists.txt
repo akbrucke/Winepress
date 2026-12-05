@@ -3,6 +3,7 @@ project(Winepress VERSION 2.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_COLOR_DIAGNOSTICS ON)
 
 include(FetchContent)
 FetchContent_Declare(
@@ -19,7 +20,26 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE
 )
 
-FetchContent_MakeAvailable(JUCE chowdsp_wdf)
+include(FetchContent)
+FetchContent_Declare(
+    clap_juce_extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG        main
+    GIT_SHALLOW    TRUE
+)
+
+FetchContent_MakeAvailable(JUCE chowdsp_wdf clap_juce_extensions)
+
+if(WIN32)
+    set(WINEPRESS_JUCE_FORMATS VST3)
+    set(WINEPRESS_BUILD_CLAP TRUE)
+elseif(APPLE)
+    set(WINEPRESS_JUCE_FORMATS VST3 AU)
+    set(WINEPRESS_BUILD_CLAP FALSE)
+else() # Linux
+    set(WINEPRESS_JUCE_FORMATS "")
+    set(WINEPRESS_BUILD_CLAP TRUE)
+endif()
 
 juce_add_plugin(Winepress
     COMPANY_NAME "Hanging Puppet Audio"
@@ -33,7 +53,7 @@ juce_add_plugin(Winepress
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE HpAu
     PLUGIN_CODE Wnpr
-    FORMATS VST3
+    FORMATS ${WINEPRESS_JUCE_FORMATS}
     PRODUCT_NAME "Winepress"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Resources/WinepressIcon.png"
 )
@@ -71,4 +91,10 @@ PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
+)
+
+clap_juce_extensions_plugin(
+    TARGET Winepress
+    CLAP_ID "com.hangingpuppetaudio.winepress"
+    CLAP_FEATURES instrument synthesizer stereo
 )
