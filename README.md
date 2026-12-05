@@ -1,9 +1,11 @@
-![GitHub Release](https://img.shields.io/github/v/release/akbrucke/Winepress?color=%23C1385B)
+![GitHub Release](https://img.shields.io/github/v/release/akbrucke/Winepress?color=%23C1385B) [![Windows](https://custom-icon-badges.demolab.com/badge/Windows-0078D6?logo=windows11&logoColor=white)](#) [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)](#)
+
+
 # Winepress
 <p align="center">
    <img width="546" height="131" alt="WinepressLogo" src="https://github.com/user-attachments/assets/95e3c9ba-7fe1-4561-9e9e-d70211c753c4" />
 </p>
-VST3 custom analog-modeled tube-driven polyphonic synthesizer made with JUCE Framework and chowdsp_wdf, vibe-coded and then refined with a human touch
+Custom analog-modeled tube-driven polyphonic synthesizer made with JUCE Framework and chowdsp_wdf, vibe-coded and then refined with a human touch
 
 ## Overview & Design Philosophy  
 
@@ -69,13 +71,12 @@ Winepress includes native microtuning support via direct Scala (`.scl` and `.kbm
 ## Theme Studio
 Clicking the Winepress logo opens the Theme Studio, where you can select from available themes, as well as create your own and save them to the themes folder (created automatically on startup.) Themes are stored as simple XML files. For additional themes and presets, I've started a Winepress-Extra repo [**here**](https://github.com/akbrucke/Winepress-Extra) (that you can contribute to!)  
 
-# Installation
+## Installation
+Currently, Winepress is released for Windows (VST3) and Linux (CLAP). Mac releases coming soon. To grab the latest prebuilt release, head to the [releases page.](https://github.com/akbrucke/Winepress/releases) 
 
-Currently, Winepress is released for Windows 10/11 only, but Mac and Linux releases are coming soon. To grab the latest prebuilt release, head to the [releases page.](https://github.com/akbrucke/Winepress/releases) Included with the release download is a thorough user manual and a collection of presets.  
+If building from source, Winepress uses CMake and automatically fetches JUCE (`9.0.5`), chowdsp_wdf, and CLAP (if needed) during configuration.   
 
-## Building from Source (Windows)
-
-Winepress uses CMake and automatically fetches JUCE and `chowdsp_wdf` during configuration. No manual SDK downloads or git submodules are required.
+## Building from Source (Windows)  
 
 ### Prerequisites
 * **Git**
@@ -92,9 +93,10 @@ And then compile the release build:
 `cmake --build build --config Release`
 
 3. Locate & Install the VST3 Plugin  
-The finished VST3 bundle will be located in `build\Winepress_artefacts\Release\VST3\Winepress.vst3`  
+The finished VST3 bundle/CLAP plugin will be located in `build\Winepress_artefacts\Release`  
 Copy `Winepress.vst3` into your system VST3 folder so your DAW can detect it.  
-On Windows, this would be: `C:\Program Files\Common Files\VST3\`
+On Windows, this would be: `C:\Program Files\Common Files\VST3\`  
+Or, for Standalone, copy `Winepress.exe` into `C:\Program Files\Hanging Puppet Audio\Winepress`  
 
 ## Building from Source (macOS, Apple silicon)
 
@@ -113,31 +115,33 @@ On Windows, this would be: `C:\Program Files\Common Files\VST3\`
 `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`   
 then `cmake --build build`  
 
-3. Locate & Install the VST3 Plugin  
-The finished VST3 bundle will be located in `build\Winepress_artefacts\Release\VST3\Winepress.vst3`  
+3. Locate & Install the VST3/AU Plugin  
+The finished VST3/AU bundles will be located in `build\Winepress_artefacts\Release`  
 Copy `Winepress.vst3` into your system VST3 folder so your DAW can detect it.  
 On macOS, this would be: `~/Library/Audio/Plug-Ins/VST3/`  
+Or, for AU, copy `Winepress.component` into `~/Library/Audio/Plug-Ins/Components/`  
 
-- *Note that Logic Pro and GarageBand only load Audio Units, so they won't see the VST3*  
+- *Note that macOS AU builds are untested currently*  
 
 ## Building from Source (Linux)  
 
 ### Prerequisites  
-* JUCE requires standard C++ build tools along with X11, FreeType, ALSA, and WebKit/GTK development headers to compile VST3 targets on Linux.  
 
-### Build Steps
+- Winepress requires standard C++ build tools along with X11, FreeType, ALSA, and WebKit/GTK to compile CLAP targets on Linux. The CMakeLists.txt automatically fetches JUCE, chowdsp_wdf, CLAP.  
+
+### Build Steps  
 
 1. Clone the repository  
 
-2. Open a terminal in the root folder and run  
+2. Open a terminal in the root folder and run:  
 `cmake -B build -DCMAKE_BUILD_TYPE=Release`  
-And then compile the release build:  
-`cmake --build build --config Release`  
+And then compile the CLAP release target:  
+`cmake --build build`  
 
-3. Locate & Install the VST3 Plugin
-The finished VST3 bundle will be located in `build\Winepress_artefacts\Release\VST3\Winepress.vst3`  
-Copy `Winepress.vst3` into your system VST3 folder so your DAW can detect it.  
-On Linux, this would be: `~/.vst3`  
+3. Locate & Install the CLAP Plugin  
+The finished CLAP binary will be located at `build/Winepress_artefacts/Release/CLAP/Winepress.clap`  
+Copy `Winepress.clap` into your local CLAP folder so your DAW can detect it:  
+`~/.clap` 
 
 ## Changelog  
 WINEPRESS v2.0.0 (December 2, 2026)  
